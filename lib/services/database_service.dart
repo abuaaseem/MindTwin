@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as path;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 import 'dart:convert';
 import '../models/patient.dart';
@@ -21,11 +22,17 @@ class DatabaseService {
   DatabaseService._internal();
 
   Future<Database> get database async {
+    if (kIsWeb) {
+      throw UnsupportedError('Database not supported on web');
+    }
     _database ??= await _initDatabase();
     return _database!;
   }
 
   Future<Database> _initDatabase() async {
+    if (kIsWeb) {
+      throw UnsupportedError('Database not supported on web');
+    }
     final dbPath = await getDatabasesPath();
     final dbFile = path.join(dbPath, 'mindtwin.db');
 

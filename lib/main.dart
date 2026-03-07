@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'core/theme/app_theme.dart';
 import 'screens/auth/role_selection_screen.dart';
 import 'screens/auth/patient_auth_screen.dart';
@@ -18,19 +19,33 @@ void main() async {
   final authService = AuthService();
   await authService.init();
   
-  final dbService = DatabaseService();
-  await dbService.database;
+  // Initialize database only for non-web platforms
+  if (!kIsWeb) {
+    try {
+      final dbService = DatabaseService();
+      await dbService.database;
+    } catch (e) {
+      print('Database initialization skipped: $e');
+    }
+  }
 
-  await NotificationService.initialize();
+  // Initialize notification service (skip on web if not supported)
+  try {
+    await NotificationService.initialize();
+  } catch (e) {
+    print('Notification service not available: $e');
+  }
   
   // Initialize token service for JWT auth
   final tokenService = TokenService();
   await tokenService.init();
   
   // Initialize FCM for push notifications (non-blocking, gracefully fails if not configured)
-  FCMService().initialize().catchError((e) {
-    print('FCM not available: $e');
-  });
+  if (!kIsWeb) {
+    FCMService().initialize().catchError((e) {
+      print('FCM not available: $e');
+    });
+  }
   
   runApp(const MindTwinApp());
 }
