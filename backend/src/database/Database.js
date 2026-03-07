@@ -1,0 +1,211 @@
+const Database = require('better-sqlite3');
+const path = require('path');
+const fs = require('fs');
+
+class DatabaseService {
+  constructor() {
+    this.db = null;
+  }
+
+  static getInstance() {
+    if (!DatabaseService.instance) {
+      DatabaseService.instance = new DatabaseService();
+    }
+    return DatabaseService.instance;
+  }
+
+  async initialize() {
+    try {
+      const dbPath = process.env.DATABASE || './mindtwin.db';
+      
+      // Ensure directory exists
+      const dir = path.dirname(dbPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+
+      this.db = new Database(dbPath);
+      this.db.pragma('journal_mode = WAL');
+      
+      console.log('✅ Database connected:', dbPath);
+      await this.createTables();
+      return this.db;
+    } catch (error) {
+      console.error('❌ Database connection failed:', error);
+      throw error;
+    }
+  }
+
+  async createTables() {
+    const tables = [
+      // Users table (both therapists and patients)
+      `CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'patient',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+
+      // Patient profiles
+      `CREATE TABLE IF NOT EXISTS patients (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL UNIQUE,
+        age INTEGER,
+        therapist_id TEXT,
+        risk_score REAL DEFAULT 0.5,
+        wellbeing_score REAL DEFAULT 50,
+        current_risk_score REAL DEFAULT 0.5,
+        last_check_in DATETIME,
+        missed_sessions INTEGER DEFAULT 0,
+        is_demo BOOLEAN DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id),
+        FOREIGN KEY (therapist_id) REFERENCES users(id)
+      )`,
+
+      // Daily logs
+      `CREATE TABLE IF NOT EXISTS daily_logs (
+        id TEXT PRIMARY KEY,
+        patient_id TEXT NOT NULL,
+        mood_score REAL,
+        sleep_hours REAL,
+        anxiety_level REAL,
+        wellbeing_score REAL,
+        energy_level REAL,
+        self_report_score REAL,
+        notes TEXT,
+        date TEXT,
+        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (patient_id) REFERENCES patients(id)
+      )`,
+
+      // Crisis alerts
+      `CREATE TABLE IF NOT EXISTS crisis_alerts (
+        id TEXT PRIMARY KEY,
+        patient_id TEXT NOT NULL,
+        alert_type TEXT,
+        severity REAL,
+        description TEXT,
+        resolved BOOLEAN DEFAULT 0,
+        resolved_at DATETIME,
+        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (patient_id) REFERENCES patients(id)
+      )`,
+
+      // Messages
+      `CREATE TABLE IF NOT EXISTS messages (
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        sender_id TEXT NOT NULL,
+        content TEXT NOT NULL,
+        message_type TEXT DEFAULT 'text',
+        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (sender_id) REFERENCES users(id)
+      )`,
+
+      // Conversations
+      `CREATE TABLE IF NOT EXISTS conversations (
+        id TEXT PRIMARY KEY,
+        patient_id TEXT NOT NULL,
+        therapist_id TEXT,
+        title TEXT,
+        last_message_at DATETIME,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (patient_id) REFERENCES patients(id),
+        FOREIGN KEY (therapist_id) REFERENCES users(id)
+      )`,
+
+      // Voice journals
+      `CREATE TABLE IF NOT EXISTS voice_journals (
+        id TEXT PRIMARY KEY,
+        patient_id TEXT NOT NULL,
+        file_path TEXT,
+        duration REAL,
+        transcript TEXT,
+        mood_detected TEXT,
+        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (patient_id) REFERENCES patients(id)
+      )`,
+
+      // Interventions log
+      `CREATE TABLE IF NOT EXISTS interventions (
+        id TEXT PRIMARY KEY,
+        patient_id TEXT NOT NULL,
+        therapist_id TEXT,
+        intervention_type TEXT,
+        description TEXT,
+        status TEXT DEFAULT 'pending',
+        timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (patient_id) REFERENCES patients(id),
+        FOREIGN KEY (therapist_id) REFERENCES users(id)
+      )`,
+
+      // Privacy settings
+      `CREATE TABLE IF NOT EXISTS privacy_settings (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL UNIQUE,
+        hipaa_compliant_sharing BOOLEAN DEFAULT 1,
+        federated_research BOOLEAN DEFAULT 0,
+        anonymous_data_sharing BOOLEAN DEFAULT 1,
+        third_party_analytics BOOLEAN DEFAULT 0,
+        last_data_export DATETIME,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      )`,
+
+      // Device tokens for push notifications
+      `CREATE TABLE IF NOT EXISTS device_tokens (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        token TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      )`
+    ];
+
+    for (const table of tables) {
+      this.db.exec(table);
+    }
+
+    // Create indexes for better query performance
+    const indexes = [
+      'CREATE INDEX IF NOT EXISTS idx_patients_user_id ON patients(user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_patients_therapist_id ON patients(therapist_id)',
+      'CREATE INDEX IF NOT EXISTS idx_daily_logs_patient_id ON daily_logs(patient_id)',
+      'CREATE INDEX IF NOT EXISTS idx_daily_logs_date ON daily_logs(date)',
+      'CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id)',
+      'CREATE INDEX IF NOT EXISTS idx_conversations_patient_id ON conversations(patient_id)',
+      'CREATE INDEX IF NOT EXISTS idx_device_tokens_user_id ON device_tokens(user_id)',
+    ];
+
+    for (const index of indexes) {
+      this.db.exec(index);
+    }
+
+    console.log('✅ All tables created successfully');
+  }
+
+  getDB() {
+    return this.db;
+  }
+
+  close() {
+    if (this.db) {
+      this.db.close();
+    }
+  }
+}
+
+module.exports = DatabaseService;
