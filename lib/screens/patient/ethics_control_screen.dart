@@ -1,0 +1,525 @@
+import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
+import '../../core/theme/app_theme.dart';
+import '../../services/auth_service.dart';
+import '../../services/database_service.dart';
+
+class EthicsControlScreen extends StatefulWidget {
+  const EthicsControlScreen({Key? key}) : super(key: key);
+
+  @override
+  State<EthicsControlScreen> createState() => _EthicsControlScreenState();
+}
+
+class _EthicsControlScreenState extends State<EthicsControlScreen> {
+  late final DatabaseService _dbService;
+  late final AuthService _authService;
+  
+  bool _hipaaCompliantSharing = true;
+  bool _federatedResearch = false;
+  bool _anonymousDataSharing = true;
+  bool _thirdPartyAnalytics = false;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _dbService = DatabaseService();
+    _authService = AuthService();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Privacy & Ethics'),
+        backgroundColor: AppTheme.backgroundDark,
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Header
+            Center(
+              child: Column(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryIndigo.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Icon(
+                      Icons.security,
+                      size: 40,
+                      color: Color(0xFF6366f1),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Your Data, Your Choice',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Control how your data is used and shared',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.6),
+                      fontSize: 14,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // Data Controls Section
+            Text(
+              'Data Sharing Preferences',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+
+            // HIPAA Compliant Sharing
+            _buildControlCard(
+              title: 'HIPAA-Compliant Sharing',
+              description: 'Share data with your care team following HIPAA',
+              value: _hipaaCompliantSharing,
+              onChanged: (value) {
+                setState(() => _hipaaCompliantSharing = value);
+              },
+              icon: Icons.health_and_safety,
+              recommended: true,
+            ),
+            const SizedBox(height: 12),
+
+            // Federated Research
+            _buildControlCard(
+              title: 'Federated Research',
+              description: 'Help improve AI while keeping data private',
+              value: _federatedResearch,
+              onChanged: (value) {
+                setState(() => _federatedResearch = value);
+              },
+              icon: Icons.science,
+              recommended: false,
+            ),
+            const SizedBox(height: 12),
+
+            // Anonymous Data Sharing
+            _buildControlCard(
+              title: 'Anonymous Sharing',
+              description: 'Share fully anonymized insights for research',
+              value: _anonymousDataSharing,
+              onChanged: (value) {
+                setState(() => _anonymousDataSharing = value);
+              },
+              icon: Icons.cloud_upload,
+              recommended: false,
+            ),
+            const SizedBox(height: 12),
+
+            // Third Party Analytics
+            _buildControlCard(
+              title: 'Third-Party Analytics',
+              description: 'Allow usage data collection for app improvement',
+              value: _thirdPartyAnalytics,
+              onChanged: (value) {
+                setState(() => _thirdPartyAnalytics = value);
+              },
+              icon: Icons.analytics,
+              recommended: false,
+            ),
+            const SizedBox(height: 32),
+
+            // Data Rights Section
+            Text(
+              'Your Rights',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+
+            // Export Data
+            _buildActionButton(
+              icon: Icons.download,
+              title: 'Export Your Data',
+              description: 'Download all your data as JSON',
+              onPressed: _exportData,
+              color: AppTheme.safeGreen,
+              isLoading: _isLoading,
+            ),
+            const SizedBox(height: 12),
+
+            // View Privacy Policy
+            _buildActionButton(
+              icon: Icons.description,
+              title: 'Privacy Policy',
+              description: 'Read our full privacy policy and terms',
+              onPressed: _showPrivacyPolicy,
+              color: AppTheme.primaryIndigo,
+              isLoading: false,
+            ),
+            const SizedBox(height: 12),
+
+            // Delete Data
+            _buildActionButton(
+              icon: Icons.delete_forever,
+              title: 'Delete All Data',
+              description: 'Permanently remove all your data',
+              onPressed: _deleteData,
+              color: AppTheme.riskRed,
+              isLoading: false,
+            ),
+            const SizedBox(height: 32),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildControlCard({
+    required String title,
+    required String description,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required IconData icon,
+    required bool recommended,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: AppTheme.primaryIndigo.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: AppTheme.primaryIndigo),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    if (recommended)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.safeGreen.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'RECOMMENDED',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF22c55e),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.white.withOpacity(0.6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeColor: AppTheme.primaryIndigo,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String title,
+    required String description,
+    required VoidCallback onPressed,
+    required Color color,
+    required bool isLoading,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        border: Border.all(color: color.withOpacity(0.3)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: isLoading ? null : onPressed,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: color.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Icon(icon, color: color, size: 24),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        description,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.white.withOpacity(0.6),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  color: Colors.white.withOpacity(0.3),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _exportData() async {
+    setState(() => _isLoading = true);
+
+    try {
+      final userId = _authService.currentUserId;
+      if (userId == null) throw Exception('Not authenticated');
+
+      final logs = await _dbService.getDailyLogs(userId);
+      final journals = await _dbService.getVoiceJournals(userId);
+      final alerts = await _dbService.getCrisisAlerts(userId);
+
+      final exportData = {
+        'exportDate': DateTime.now().toIso8601String(),
+        'userId': userId,
+        'dailyLogs': logs.map((l) => l.toJson()).toList(),
+        'voiceJournals': journals,
+        'crisisAlerts': alerts.map((a) => a.toJson()).toList(),
+      };
+
+      final jsonString = jsonEncode(exportData);
+      
+      // Get the application's document directory
+      final appDir = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = 'mindtwin_export_$timestamp.json';
+      final filePath = '${appDir.path}/$fileName';
+      
+      // Create and write the file
+      final file = File(filePath);
+      await file.writeAsString(jsonString);
+      
+      // Save export date to database
+      await _dbService.setDataExportDate(userId);
+
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✅ Data exported: $fileName'),
+            backgroundColor: AppTheme.safeGreen,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Export error: $e'),
+            backgroundColor: AppTheme.riskRed,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteData() async {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Text(
+          '⚠️ Delete All Data?',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'This will permanently delete all your data. This action cannot be undone.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: Color(0xFFef4444))),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      setState(() => _isLoading = true);
+      
+      final userId = _authService.currentUserId;
+      if (userId == null) throw Exception('Not authenticated');
+
+      // Delete all data
+      await _dbService.deleteAllData();
+      await _dbService.setDataDeleteDate(userId);
+      
+      // Logout
+      await _authService.logout();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('🗑️ All data deleted. Goodbye!'),
+            backgroundColor: Color(0xFFef4444),
+          ),
+        );
+        
+        Future.delayed(const Duration(seconds: 2), () {
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e')),
+        );
+      }
+    }
+  }
+
+  void _showPrivacyPolicy() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Text(
+          'Privacy Policy',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Text(
+                '🔒 Your Privacy Matters',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+              SizedBox(height: 12),
+              Text(
+                '''MindTwin is committed to protecting your privacy:
+
+• Your health data is YOUR property
+• We never sell your data
+• End-to-end encryption for transmissions
+• Local-first storage architecture
+• HIPAA & GDPR compliant
+• Right to deletion & portability
+• Regular security audits
+• Transparent data practices
+
+Contact: privacy@mindtwin.ai''',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  height: 1.6,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+}
