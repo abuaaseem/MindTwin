@@ -60,7 +60,6 @@ class MindTwinApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkMedicalTheme,
       routes: {
-        '/': (context) => const AppEntryScreen(),
         '/auth': (context) => const RoleSelectionScreen(),
         '/patient-auth': (context) => const PatientAuthScreen(),
         '/therapist-auth': (context) => const TherapistAuthScreen(),

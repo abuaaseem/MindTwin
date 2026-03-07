@@ -1,4 +1,5 @@
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../models/patient.dart';
@@ -223,26 +224,33 @@ class AuthService {
     required String email,
     required String name,
   }) async {
-    final existing = await _dbService.getPatient(userId);
-    if (existing != null) return;
+    // Browser demos use local auth state only; SQLite profile sync is skipped on web.
+    if (kIsWeb) return;
 
-    final now = DateTime.now().toIso8601String();
-    final patient = Patient(
-      id: userId,
-      name: name,
-      email: email,
-      age: 25,
-      currentRiskScore: 0.0,
-      riskScore: 0.0,
-      wellbeingScore: 50.0,
-      lastUpdated: now,
-      createdAt: DateTime.now(),
-      lastCheckIn: DateTime.now(),
-      missedSessions: 0,
-      isDemo: false,
-    );
+    try {
+      final existing = await _dbService.getPatient(userId);
+      if (existing != null) return;
 
-    await _dbService.insertPatient(patient);
+      final now = DateTime.now().toIso8601String();
+      final patient = Patient(
+        id: userId,
+        name: name,
+        email: email,
+        age: 25,
+        currentRiskScore: 0.0,
+        riskScore: 0.0,
+        wellbeingScore: 50.0,
+        lastUpdated: now,
+        createdAt: DateTime.now(),
+        lastCheckIn: DateTime.now(),
+        missedSessions: 0,
+        isDemo: false,
+      );
+
+      await _dbService.insertPatient(patient);
+    } catch (_) {
+      // Keep auth flow responsive even if profile sync fails.
+    }
   }
 
   /// Get security questions for password recovery

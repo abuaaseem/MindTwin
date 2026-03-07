@@ -21,13 +21,17 @@ class RoleSelectionScreen extends StatelessWidget {
           ),
         ),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 60),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Logo
-                Container(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight - 24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Logo
+                      Container(
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
@@ -46,9 +50,9 @@ class RoleSelectionScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                      const SizedBox(height: 24),
                 
-                const Text(
+                      const Text(
                   'MindTwin',
                   style: TextStyle(
                     color: Colors.white,
@@ -56,8 +60,8 @@ class RoleSelectionScreen extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Text(
+                      const SizedBox(height: 12),
+                      Text(
                   'AI Digital Twin Mental Health Platform',
                   style: TextStyle(
                     color: Colors.white.withOpacity(0.7),
@@ -65,10 +69,10 @@ class RoleSelectionScreen extends StatelessWidget {
                   ),
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 80),
+                      const SizedBox(height: 48),
                 
-                // Role Selection Title
-                const Text(
+                      // Role Selection Title
+                      const Text(
                   'I am a...',
                   style: TextStyle(
                     color: Colors.white,
@@ -76,10 +80,10 @@ class RoleSelectionScreen extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 32),
+                      const SizedBox(height: 28),
                 
-                // Patient Button
-                _buildRoleCard(
+                      // Patient Button
+                      _buildRoleCard(
                   context: context,
                   title: 'Patient',
                   subtitle: 'Track your mental wellness journey',
@@ -94,10 +98,10 @@ class RoleSelectionScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 20),
+                      const SizedBox(height: 20),
                 
-                // Therapist Button
-                _buildRoleCard(
+                      // Therapist Button
+                      _buildRoleCard(
                   context: context,
                   title: 'Therapist',
                   subtitle: 'Manage patients and clinical tools',
@@ -112,10 +116,10 @@ class RoleSelectionScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 60),
+                      const SizedBox(height: 36),
                 
-                // Info note
-                Container(
+                      // Info note
+                      Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.05),
@@ -139,9 +143,12 @@ class RoleSelectionScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),
