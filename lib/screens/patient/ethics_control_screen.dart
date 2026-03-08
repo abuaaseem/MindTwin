@@ -455,7 +455,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
         );
         
         Future.delayed(const Duration(seconds: 2), () {
-          Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+          Navigator.of(context).pushNamedAndRemoveUntil('/auth', (route) => false);
         });
       }
     } catch (e) {

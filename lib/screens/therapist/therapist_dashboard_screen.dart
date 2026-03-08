@@ -159,7 +159,7 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
       await authService.logout();
       if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil(
-          '/',
+          '/auth',
           (route) => false,
         );
       }

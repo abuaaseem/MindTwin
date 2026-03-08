@@ -51,8 +51,66 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.otherUserName),
         backgroundColor: AppTheme.cardDark,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: AppTheme.safeGreen,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.cardDark, width: 2),
+              ),
+              child: CircleAvatar(
+                radius: 18,
+                backgroundColor: AppTheme.primaryIndigo,
+                child: Text(
+                  widget.otherUserName.isNotEmpty
+                      ? widget.otherUserName[0].toUpperCase()
+                      : '?',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.otherUserName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Text(
+                    widget.isTherapist ? 'Therapist' : 'Patient',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white.withOpacity(0.6),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.more_vert_rounded),
+            onPressed: () {},
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -60,9 +118,42 @@ class _ChatScreenState extends State<ChatScreen> {
           Expanded(
             child: _messages.isEmpty
                 ? Center(
-                    child: Text(
-                      'Start a conversation',
-                      style: TextStyle(color: Colors.grey[400]),
+                    child: Container(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryIndigo.withOpacity(0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.forum_rounded,
+                              size: 48,
+                              color: AppTheme.primaryIndigo.withOpacity(0.6),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Start a conversation',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Send a message to begin',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.5),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : ListView.builder(
@@ -74,58 +165,94 @@ class _ChatScreenState extends State<ChatScreen> {
                       return _buildMessageBubble(
                         (message['body'] ?? '').toString(),
                         isUser,
-                        _formatMessageTime((message['timestamp'] ?? '').toString()),
+                        _formatMessageTime(
+                            (message['timestamp'] ?? '').toString()),
                       );
                     },
                   ),
           ),
           // Input Field
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
               color: AppTheme.cardDark,
               border: Border(
-                top: BorderSide(color: Colors.grey[700]!),
+                top: BorderSide(color: Colors.white.withOpacity(0.1), width: 1),
               ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _messageController,
-                    decoration: InputDecoration(
-                      hintText: 'Type your message...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: BorderSide(color: AppTheme.primaryIndigo),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
-                    enabled: !_isLoading,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                FloatingActionButton(
-                  mini: true,
-                  backgroundColor: AppTheme.primaryIndigo,
-                  onPressed: _isLoading ? null : _sendMessage,
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
-                          ),
-                        )
-                      : const Icon(Icons.send),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, -2),
                 ),
               ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppTheme.backgroundDark,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.1),
+                        ),
+                      ),
+                      child: TextField(
+                        controller: _messageController,
+                        style: const TextStyle(color: Colors.white),
+                        maxLines: null,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: 'Type a message...',
+                          hintStyle: TextStyle(
+                            color: Colors.white.withOpacity(0.4),
+                          ),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 12,
+                          ),
+                        ),
+                        enabled: !_isLoading,
+                        onSubmitted: !_isLoading ? (_) => _sendMessage() : null,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryIndigo,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.primaryIndigo.withOpacity(0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      onPressed: _isLoading ? null : _sendMessage,
+                      icon: _isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
+                              ),
+                            )
+                          : const Icon(Icons.send_rounded, size: 20),
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -137,31 +264,75 @@ class _ChatScreenState extends State<ChatScreen> {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: isUser ? AppTheme.primaryIndigo : AppTheme.cardDark,
-          borderRadius: BorderRadius.circular(16),
-          border: isUser
-              ? null
-              : Border.all(color: Colors.grey[700]!),
+        margin: EdgeInsets.only(
+          left: isUser ? 48 : 12,
+          right: isUser ? 12 : 48,
+          top: 4,
+          bottom: 4,
         ),
         child: Column(
           crossAxisAlignment:
               isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Text(
-              text,
-              style: TextStyle(
-                color: isUser ? Colors.white : Colors.white,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: isUser ? AppTheme.primaryIndigo : AppTheme.cardDark,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(18),
+                  topRight: const Radius.circular(18),
+                  bottomLeft: Radius.circular(isUser ? 18 : 4),
+                  bottomRight: Radius.circular(isUser ? 4 : 18),
+                ),
+                border: isUser
+                    ? null
+                    : Border.all(
+                        color: Colors.white.withOpacity(0.1),
+                      ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              timestamp,
-              style: TextStyle(
-                fontSize: 12,
-                color: isUser ? Colors.white70 : Colors.grey[500],
+              child: Column(
+                crossAxisAlignment:
+                    isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    text,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.access_time_rounded,
+                        size: 10,
+                        color: isUser
+                            ? Colors.white.withOpacity(0.7)
+                            : Colors.white.withOpacity(0.5),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        timestamp,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isUser
+                              ? Colors.white.withOpacity(0.7)
+                              : Colors.white.withOpacity(0.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
@@ -200,6 +371,9 @@ class _ChatScreenState extends State<ChatScreen> {
         'id': messageId,
         'senderId': senderId,
         'receiverId': widget.otherUserId,
+        'senderName':
+            (_authService.getCurrentUser()?['name'] ?? 'User').toString(),
+        'receiverName': widget.otherUserName,
         'body': message,
         'timestamp': timestampIso,
         'status': 'sent',
@@ -209,8 +383,7 @@ class _ChatScreenState extends State<ChatScreen> {
       });
 
       // Only trigger AI fallback for explicit AI assistant conversations.
-      final isAiConversation =
-          widget.otherUserId == 'ai_assistant' ||
+      final isAiConversation = widget.otherUserId == 'ai_assistant' ||
           widget.otherUserName.toLowerCase().contains('ai');
       if (!widget.isTherapist && isAiConversation) {
         try {
@@ -218,10 +391,10 @@ class _ChatScreenState extends State<ChatScreen> {
             userMessage: message,
             conversationContext: _conversationContext,
           );
-          
+
           final aiMessageId = const Uuid().v4();
           final aiTimestamp = DateTime.now().toIso8601String();
-          
+
           await _dbService.insertMessage(
             id: aiMessageId,
             senderId: widget.otherUserId,
@@ -230,7 +403,7 @@ class _ChatScreenState extends State<ChatScreen> {
             timestamp: aiTimestamp,
             status: 'sent',
           );
-          
+
           _conversationContext += '\nPatient: $message\nAI: $aiResponse';
         } catch (e) {
           print('AI response error (using local messaging only): $e');
@@ -258,7 +431,8 @@ class _ChatScreenState extends State<ChatScreen> {
     if (userId == null) return;
 
     final local = await _dbService.getConversation(userId, widget.otherUserId);
-    final remote = await _backendApiService.fetchConversation(userId, widget.otherUserId);
+    final remote =
+        await _backendApiService.fetchConversation(userId, widget.otherUserId);
 
     for (final msg in remote) {
       await _dbService.insertMessage(
@@ -266,7 +440,8 @@ class _ChatScreenState extends State<ChatScreen> {
         senderId: (msg['senderId'] ?? '').toString(),
         receiverId: (msg['receiverId'] ?? '').toString(),
         body: (msg['body'] ?? '').toString(),
-        timestamp: (msg['timestamp'] ?? DateTime.now().toIso8601String()).toString(),
+        timestamp:
+            (msg['timestamp'] ?? DateTime.now().toIso8601String()).toString(),
         status: (msg['status'] ?? 'sent').toString(),
       );
     }
@@ -285,7 +460,8 @@ class _ChatScreenState extends State<ChatScreen> {
       });
     }
 
-    final incoming = merged.where((m) => m['senderId'] == widget.otherUserId).toList();
+    final incoming =
+        merged.where((m) => m['senderId'] == widget.otherUserId).toList();
     if (incoming.isNotEmpty) {
       final newestIncoming = incoming.last;
       final newestId = newestIncoming['id']?.toString();
@@ -308,7 +484,9 @@ class _ChatScreenState extends State<ChatScreen> {
     if (iso.isEmpty) return _getTimeString();
     try {
       final dt = DateTime.parse(iso);
-      return '${dt.hour}:${dt.minute.toString().padLeft(2, '0')}';
+      final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+      final period = dt.hour >= 12 ? 'PM' : 'AM';
+      return '$hour:${dt.minute.toString().padLeft(2, '0')} $period';
     } catch (_) {
       return _getTimeString();
     }

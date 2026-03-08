@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import '../../core/theme/app_theme.dart';
-import '../../services/database_service.dart';import '../../services/ml_analysis_service.dart';import '../../services/notification_service.dart';
+import '../../services/advanced_clinical_ai_service.dart';
+import '../../services/backend_api_service.dart';
+import '../../services/database_service.dart';
+import '../../services/ml_analysis_service.dart';
+import '../../services/notification_service.dart';
 import '../../models/crisis_alert.dart';
 import '../chat/chat_screen.dart';
 
@@ -15,11 +19,18 @@ class DashboardTab extends StatefulWidget {
 class _DashboardTabState extends State<DashboardTab> {
   late final DatabaseService _dbService;
   late final MLAnalysisService _mlService;
+  late final AdvancedClinicalAIService _advancedService;
+  late final BackendApiService _backendApiService;
   late Timer _updateTimer;
   
   int _totalPatients = 0;
   int _highRiskCount = 0;
-  int _sosAlertsCount = 0;
+  int _monitorCount = 0;
+  int _emergencyCount = 0;
+  double _interventionSuccessRate = 0;
+  Map<String, double> _wearableRiskSignals = const {};
+  List<Map<String, dynamic>> _remoteEntries = const [];
+  bool _remoteSyncEnabled = false;
   List<CrisisAlert> _recentAlerts = [];
   Map<String, dynamic> _patientAnalysis = {};
   final Set<String> _seenPendingAlertIds = <String>{};
@@ -29,6 +40,8 @@ class _DashboardTabState extends State<DashboardTab> {
     super.initState();
     _dbService = DatabaseService();
     _mlService = MLAnalysisService();
+    _advancedService = AdvancedClinicalAIService();
+    _backendApiService = BackendApiService();
     _loadMetrics();
     _startRealtimeUpdates();
   }
@@ -38,8 +51,13 @@ class _DashboardTabState extends State<DashboardTab> {
       final patients = await _dbService.getPatientCount();
       final highRisk = await _dbService.getHighRiskPatients();
       final sosAlerts = await _dbService.getAllCrisisAlerts();
+      final interventionSuccessRate = await _advancedService.computeInterventionSuccessRate();
+      final wearableRiskSignals = await _advancedService.summarizeWearableRiskSignals();
+      final remote = await _backendApiService.fetchSharedTherapistDashboard(limit: 100);
 
       final pendingAlerts = sosAlerts.where((e) => e.status == 'pending').toList();
+      final emergencyAlerts = pendingAlerts.where((a) => a.severity.toLowerCase() == 'critical').length;
+      final monitorAlerts = pendingAlerts.where((a) => a.severity.toLowerCase() != 'critical').length;
       for (final alert in pendingAlerts) {
         if (!_seenPendingAlertIds.contains(alert.id)) {
           _seenPendingAlertIds.add(alert.id);
@@ -62,10 +80,31 @@ class _DashboardTabState extends State<DashboardTab> {
       }
       
       if (mounted) {
+        final remoteSummary = (remote['summary'] is Map<String, dynamic>)
+            ? remote['summary'] as Map<String, dynamic>
+            : <String, dynamic>{};
+        final remoteEntries = (remote['entries'] is List)
+            ? (remote['entries'] as List)
+                .whereType<Map>()
+                .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+                .cast<Map<String, dynamic>>()
+                .toList()
+            : <Map<String, dynamic>>[];
+
+        final remoteHigh = (remoteSummary['highRiskCount'] as num?)?.toInt() ?? 0;
+        final remoteEmergency = (remoteSummary['emergencyCount'] as num?)?.toInt() ?? 0;
+        final remoteMonitor = (remoteSummary['monitorCount'] as num?)?.toInt() ?? 0;
+        final remotePatients = (remoteSummary['totalPatients'] as num?)?.toInt() ?? 0;
+
         setState(() {
-          _totalPatients = patients;
-          _highRiskCount = highRisk.length;
-          _sosAlertsCount = pendingAlerts.length;
+          _totalPatients = remotePatients > 0 ? remotePatients : patients;
+          _highRiskCount = remoteHigh > 0 ? remoteHigh : highRisk.length;
+          _monitorCount = remoteMonitor > 0 ? remoteMonitor : monitorAlerts;
+          _emergencyCount = remoteEmergency > 0 ? remoteEmergency : emergencyAlerts;
+          _interventionSuccessRate = interventionSuccessRate;
+          _wearableRiskSignals = wearableRiskSignals;
+          _remoteEntries = remoteEntries.take(8).toList();
+          _remoteSyncEnabled = _backendApiService.isConfigured;
           _recentAlerts = pendingAlerts.take(5).toList();
           _patientAnalysis = analysisMap;
         });
@@ -93,15 +132,26 @@ class _DashboardTabState extends State<DashboardTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '📊 Therapist Dashboard',
+                'Therapist Intelligence Dashboard',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
               Text(
-                'Real-time patient metrics and alerts',
+                'Crisis prediction, wearable trends, and intervention outcomes',
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.6),
                   fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _remoteSyncEnabled
+                    ? 'Cloud sync active (Clinic: ${_backendApiService.clinicCode})'
+                    : 'Cloud sync disabled. Set MINDTWIN_API_BASE_URL and MINDTWIN_CLINIC_CODE.',
+                style: TextStyle(
+                  color: _remoteSyncEnabled ? AppTheme.safeGreen : AppTheme.warningAmber,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -120,32 +170,141 @@ class _DashboardTabState extends State<DashboardTab> {
             ),
             children: [
               _buildMetricCard(
-                '👥',
                 'Total Patients',
                 _totalPatients.toString(),
+                Icons.groups_outlined,
                 AppTheme.primaryIndigo,
               ),
               _buildMetricCard(
-                '⚠️',
                 'High Risk',
                 _highRiskCount.toString(),
+                Icons.warning_amber,
                 _highRiskCount > 0 ? AppTheme.riskRed : AppTheme.safeGreen,
               ),
               _buildMetricCard(
-                '🚨',
-                'SOS Alerts',
-                _sosAlertsCount.toString(),
-                _sosAlertsCount > 0 ? AppTheme.riskRed : AppTheme.safeGreen,
+                'Emergency',
+                _emergencyCount.toString(),
+                Icons.notification_important_outlined,
+                _emergencyCount > 0 ? AppTheme.riskRed : AppTheme.safeGreen,
               ),
               _buildMetricCard(
-                '✅',
-                'Stable',
-                '${(_totalPatients - _highRiskCount).clamp(0, _totalPatients)}',
-                AppTheme.safeGreen,
+                'Monitor',
+                _monitorCount.toString(),
+                Icons.monitor_heart,
+                _monitorCount > 0 ? AppTheme.warningAmber : AppTheme.safeGreen,
               ),
             ],
           ),
           const SizedBox(height: 32),
+
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.cardDark,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withOpacity(0.1)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Clinical Analytics',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildMiniStat(
+                        label: 'Intervention Success',
+                        value: '${(_interventionSuccessRate * 100).toStringAsFixed(0)}%',
+                        color: AppTheme.safeGreen,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildMiniStat(
+                        label: 'Sleep Risk Signal',
+                        value: '${(_wearableRiskSignals['sleepRisk'] ?? 0).toStringAsFixed(0)}',
+                        color: AppTheme.warningAmber,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildMiniStat(
+                        label: 'Activity Risk Signal',
+                        value: '${(_wearableRiskSignals['activityRisk'] ?? 0).toStringAsFixed(0)}',
+                        color: AppTheme.primaryIndigo,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          if (_remoteEntries.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.cardDark,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withOpacity(0.1)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Live Patient Check-ins (Cloud)',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  ..._remoteEntries.map((entry) {
+                    final score = ((entry['risk_score'] as num?) ?? 0).toDouble();
+                    final state = (entry['risk_state'] ?? 'Unknown').toString();
+                    final color = score >= 90
+                        ? AppTheme.riskRed
+                        : (score >= 70 ? AppTheme.warningAmber : AppTheme.safeGreen);
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: color.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: color.withOpacity(0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (entry['patient_name'] ?? 'Patient').toString(),
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Risk ${score.toStringAsFixed(0)} - $state',
+                                  style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.75)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            (entry['created_at'] ?? '').toString().split('T').first,
+                            style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.55)),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          if (_remoteEntries.isNotEmpty) const SizedBox(height: 24),
 
           // ML-Powered High-Risk Patient Analysis
           if (_patientAnalysis.isNotEmpty)
@@ -153,7 +312,7 @@ class _DashboardTabState extends State<DashboardTab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '🤖 AI Patient Analysis',
+                  'AI Patient Analysis',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
@@ -271,7 +430,7 @@ class _DashboardTabState extends State<DashboardTab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '🚨 Active Crisis Alerts',
+                  'Active Crisis Alerts',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 16),
@@ -294,7 +453,7 @@ class _DashboardTabState extends State<DashboardTab> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '🚨 ${alert.reason}',
+                            alert.reason,
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -437,7 +596,7 @@ class _DashboardTabState extends State<DashboardTab> {
 
           // Quick Actions
           Text(
-            '⚡ Quick Actions',
+            'Quick Actions',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
@@ -456,9 +615,9 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 
   Widget _buildMetricCard(
-    String emoji,
     String label,
     String value,
+    IconData icon,
     Color accentColor,
   ) {
     return Container(
@@ -474,9 +633,10 @@ class _DashboardTabState extends State<DashboardTab> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            emoji,
-            style: const TextStyle(fontSize: 32),
+          Icon(
+            icon,
+            size: 30,
+            color: accentColor,
           ),
           const SizedBox(height: 8),
           Text(
@@ -494,6 +654,35 @@ class _DashboardTabState extends State<DashboardTab> {
               fontWeight: FontWeight.bold,
               color: accentColor,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMiniStat({
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withOpacity(0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 14),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(color: Colors.white.withOpacity(0.65), fontSize: 11),
           ),
         ],
       ),

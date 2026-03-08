@@ -172,6 +172,61 @@ class DatabaseService {
         platform TEXT NOT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id)
+      )`,
+
+      // Shared check-ins for cross-device patient -> therapist sync by clinic code
+      `CREATE TABLE IF NOT EXISTS shared_checkins (
+        id TEXT PRIMARY KEY,
+        clinic_code TEXT NOT NULL,
+        patient_external_id TEXT NOT NULL,
+        patient_name TEXT,
+        patient_email TEXT,
+        mood_score REAL,
+        sleep_hours REAL,
+        anxiety_level REAL,
+        energy_level REAL,
+        heart_rate REAL,
+        activity_level REAL,
+        screen_time_hours REAL,
+        risk_score REAL,
+        risk_state TEXT,
+        wellbeing_score REAL,
+        notes TEXT,
+        intervention_title TEXT,
+        companion_message TEXT,
+        explainability_json TEXT,
+        source_platform TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+
+      // Shared appointment booking table for patient -> therapist workflow
+      `CREATE TABLE IF NOT EXISTS shared_appointments (
+        id TEXT PRIMARY KEY,
+        clinic_code TEXT NOT NULL,
+        patient_external_id TEXT NOT NULL,
+        patient_name TEXT,
+        therapist_external_id TEXT,
+        therapist_name TEXT,
+        scheduled_at TEXT NOT NULL,
+        duration_minutes INTEGER DEFAULT 50,
+        type TEXT DEFAULT 'followup',
+        status TEXT DEFAULT 'scheduled',
+        notes TEXT,
+        is_virtual INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )`,
+
+      // Shared chat messages table for patient <-> therapist cross-device chat
+      `CREATE TABLE IF NOT EXISTS shared_messages (
+        id TEXT PRIMARY KEY,
+        clinic_code TEXT NOT NULL,
+        sender_external_id TEXT NOT NULL,
+        receiver_external_id TEXT NOT NULL,
+        sender_name TEXT,
+        receiver_name TEXT,
+        body TEXT NOT NULL,
+        timestamp TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )`
     ];
 
@@ -188,6 +243,14 @@ class DatabaseService {
       'CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id)',
       'CREATE INDEX IF NOT EXISTS idx_conversations_patient_id ON conversations(patient_id)',
       'CREATE INDEX IF NOT EXISTS idx_device_tokens_user_id ON device_tokens(user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_checkins_clinic_code ON shared_checkins(clinic_code)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_checkins_patient_external_id ON shared_checkins(patient_external_id)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_checkins_created_at ON shared_checkins(created_at)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_appointments_clinic_code ON shared_appointments(clinic_code)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_appointments_patient_id ON shared_appointments(patient_external_id)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_appointments_scheduled_at ON shared_appointments(scheduled_at)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_messages_clinic_code ON shared_messages(clinic_code)',
+      'CREATE INDEX IF NOT EXISTS idx_shared_messages_sender_receiver ON shared_messages(sender_external_id, receiver_external_id)',
     ];
 
     for (const index of indexes) {

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/appointment.dart';
 import '../../models/patient.dart';
+import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 import '../../services/auth_service.dart';
 
@@ -17,6 +18,7 @@ class AppointmentsScreen extends StatefulWidget {
 class _AppointmentsScreenState extends State<AppointmentsScreen> {
   final DatabaseService _dbService = DatabaseService();
   final AuthService _authService = AuthService();
+  final BackendApiService _backendApiService = BackendApiService();
   List<Appointment> _appointments = [];
   List<Patient> _patients = [];
   bool _isLoading = true;
@@ -32,9 +34,45 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     setState(() => _isLoading = true);
     try {
       final therapistId = _authService.currentUserId ?? '';
-      final appointments = await _dbService.getAppointments(therapistId, isTherapist: true);
+      final localAppointments =
+          await _dbService.getAppointments(therapistId, isTherapist: true);
       final patients = await _dbService.getAllPatients();
-      
+
+      final remoteRows = await _backendApiService.fetchSharedAppointments();
+      final remoteAppointments = remoteRows.map((row) {
+        final rawScheduled =
+            (row['scheduled_at'] ?? DateTime.now().toIso8601String())
+                .toString();
+        return Appointment(
+          id: (row['id'] ?? const Uuid().v4()).toString(),
+          patientId: (row['patient_external_id'] ?? '').toString(),
+          patientName: (row['patient_name'] ?? 'Patient').toString(),
+          therapistId:
+              (row['therapist_external_id'] ?? 'therapist_main').toString(),
+          therapistName: (row['therapist_name'] ?? 'Therapist').toString(),
+          scheduledAt: DateTime.tryParse(rawScheduled) ?? DateTime.now(),
+          durationMinutes: (row['duration_minutes'] as num?)?.toInt() ?? 50,
+          type: (row['type'] ?? 'followup').toString(),
+          status: (row['status'] ?? 'scheduled').toString(),
+          notes: row['notes']?.toString(),
+          isVirtual: ((row['is_virtual'] as num?)?.toInt() ?? 0) == 1,
+          createdAt: DateTime.tryParse(
+                  (row['created_at'] ?? DateTime.now().toIso8601String())
+                      .toString()) ??
+              DateTime.now(),
+        );
+      }).toList();
+
+      final merged = <String, Appointment>{
+        for (final a in localAppointments) a.id: a,
+      };
+      for (final a in remoteAppointments) {
+        merged[a.id] = a;
+      }
+
+      final appointments = merged.values.toList()
+        ..sort((a, b) => a.scheduledAt.compareTo(b.scheduledAt));
+
       setState(() {
         _appointments = appointments;
         _patients = patients;
@@ -56,11 +94,28 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppTheme.cardDark,
-        title: const Text('📅 Appointments'),
+        elevation: 0,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.calendar_month_rounded,
+                  color: AppTheme.primaryIndigo, size: 20),
+            ),
+            const SizedBox(width: 12),
+            const Text('Appointments',
+                style: TextStyle(fontWeight: FontWeight.w600)),
+          ],
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,
+            tooltip: 'Refresh',
           ),
         ],
       ),
@@ -70,7 +125,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               children: [
                 // Filter chips
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   color: AppTheme.backgroundDark,
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -87,7 +143,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     ),
                   ),
                 ),
-                
+
                 // Appointments list
                 Expanded(
                   child: _filteredAppointments.isEmpty
@@ -95,11 +151,32 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.event_busy, size: 64, color: Colors.white.withOpacity(0.3)),
-                              const SizedBox(height: 16),
-                              Text(
+                              Container(
+                                padding: const EdgeInsets.all(24),
+                                decoration: BoxDecoration(
+                                  color:
+                                      const Color(0xFF5C6BC0).withOpacity(0.1),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(Icons.event_busy_rounded,
+                                    size: 64,
+                                    color: const Color(0xFF5C6BC0)
+                                        .withOpacity(0.5)),
+                              ),
+                              const SizedBox(height: 20),
+                              const Text(
                                 'No appointments found',
-                                style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 16),
+                                style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w500),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Schedule a new appointment below',
+                                style: TextStyle(
+                                    color: Colors.white.withOpacity(0.5),
+                                    fontSize: 14),
                               ),
                             ],
                           ),
@@ -117,9 +194,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showCreateAppointmentDialog,
-        backgroundColor: AppTheme.primaryIndigo,
-        icon: const Icon(Icons.add),
-        label: const Text('New Appointment'),
+        backgroundColor: const Color(0xFF5C6BC0),
+        elevation: 4,
+        icon: const Icon(Icons.add_circle_outline, size: 24),
+        label: const Text('New Appointment',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
       ),
     );
   }
@@ -134,7 +213,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           color: isSelected ? AppTheme.primaryIndigo : AppTheme.cardDark,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? AppTheme.primaryIndigo : Colors.white.withOpacity(0.2),
+            color: isSelected
+                ? AppTheme.primaryIndigo
+                : Colors.white.withOpacity(0.2),
           ),
         ),
         child: Text(
@@ -153,132 +234,198 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     final statusColor = _getStatusColor(appointment.status);
     final typeIcon = _getTypeIcon(appointment.type);
 
-    return Card(
-      color: AppTheme.cardDark,
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: () => _showAppointmentDetailsDialog(appointment),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header row
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(8),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: statusColor.withOpacity(0.3), width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.2),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _showAppointmentDetailsDialog(appointment),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header row
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        typeIcon,
+                        style: const TextStyle(fontSize: 22),
+                      ),
                     ),
-                    child: Text(
-                      typeIcon,
-                      style: const TextStyle(fontSize: 20),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            appointment.patientName,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _formatAppointmentType(appointment.type),
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.65),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: statusColor.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: statusColor, width: 1.5),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: statusColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            appointment.status.toUpperCase(),
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Date and time
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          appointment.patientName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_rounded,
+                          size: 16, color: Colors.white.withOpacity(0.6)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          DateFormat('EEEE, MMM dd, yyyy • h:mm a')
+                              .format(appointment.scheduledAt),
+                          style: TextStyle(
+                            color: isPast
+                                ? AppTheme.warningAmber
+                                : Colors.white.withOpacity(0.85),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                      ),
+                      const SizedBox(width: 12),
+                      Icon(Icons.timer_rounded,
+                          size: 16, color: Colors.white.withOpacity(0.6)),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${appointment.durationMinutes} min',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.85),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Virtual indicator
+                if (appointment.isVirtual) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryIndigo.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppTheme.primaryIndigo.withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.videocam_rounded,
+                          size: 16,
+                          color: AppTheme.primaryIndigo,
+                        ),
+                        const SizedBox(width: 8),
                         Text(
-                          _formatAppointmentType(appointment.type),
+                          'Virtual Session',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: AppTheme.primaryIndigo,
                             fontSize: 13,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: statusColor, width: 1.5),
-                    ),
-                    child: Text(
-                      appointment.status.toUpperCase(),
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
+                ],
+
+                // Notes preview
+                if (appointment.notes != null &&
+                    appointment.notes!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    appointment.notes!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.5),
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              
-              // Date and time
-              Row(
-                children: [
-                  Icon(Icons.calendar_today, size: 16, color: Colors.white.withOpacity(0.5)),
-                  const SizedBox(width: 8),
-                  Text(
-                    DateFormat('MMM dd, yyyy • h:mm a').format(appointment.scheduledAt),
-                    style: TextStyle(
-                      color: isPast ? Colors.orange : Colors.white.withOpacity(0.7),
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Icon(Icons.timer, size: 16, color: Colors.white.withOpacity(0.5)),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${appointment.durationMinutes} min',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
-                      fontSize: 14,
-                 ),
-                  ),
-                ],
-              ),
-              
-              // Virtual indicator
-              if (appointment.isVirtual) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.videocam, size: 16, color: AppTheme.primaryIndigo),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Virtual Session',
-                      style: TextStyle(
-                        color: AppTheme.primaryIndigo,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
               ],
-              
-              // Notes preview
-              if (appointment.notes != null && appointment.notes!.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  appointment.notes!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.5),
-                    fontSize: 12,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),
@@ -392,7 +539,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppTheme.cardDark,
-      title: const Text('Schedule Appointment', style: TextStyle(color: Colors.white)),
+      title: const Text('Schedule Appointment',
+          style: TextStyle(color: Colors.white)),
       content: SingleChildScrollView(
         child: SizedBox(
           width: MediaQuery.of(context).size.width * 0.9,
@@ -401,7 +549,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Patient selection
-              const Text('Select Patient', style: TextStyle(color: Colors.white70)),
+              const Text('Select Patient',
+                  style: TextStyle(color: Colors.white70)),
               const SizedBox(height: 8),
               DropdownButtonFormField<Patient>(
                 value: _selectedPatient,
@@ -409,20 +558,24 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: AppTheme.backgroundDark,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 items: widget.patients.map((patient) {
                   return DropdownMenuItem<Patient>(
                     value: patient,
-                    child: Text(patient.name, style: const TextStyle(color: Colors.white)),
+                    child: Text(patient.name,
+                        style: const TextStyle(color: Colors.white)),
                   );
                 }).toList(),
-                onChanged: (patient) => setState(() => _selectedPatient = patient),
+                onChanged: (patient) =>
+                    setState(() => _selectedPatient = patient),
               ),
               const SizedBox(height: 16),
-              
+
               // Appointment type
-              const Text('Appointment Type', style: TextStyle(color: Colors.white70)),
+              const Text('Appointment Type',
+                  style: TextStyle(color: Colors.white70)),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 value: _selectedType,
@@ -430,18 +583,31 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                 decoration: InputDecoration(
                   filled: true,
                   fillColor: AppTheme.backgroundDark,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
                 items: const [
-                  DropdownMenuItem(value: 'individual', child: Text('👤 Individual Therapy', style: TextStyle(color: Colors.white))),
-                  DropdownMenuItem(value: 'group', child: Text('👥 Group Therapy', style: TextStyle(color: Colors.white))),
-                  DropdownMenuItem(value: 'initial', child: Text('🆕 Initial Consultation', style: TextStyle(color: Colors.white))),
-                  DropdownMenuItem(value: 'followup', child: Text('🔄 Follow-up Session', style: TextStyle(color: Colors.white))),
+                  DropdownMenuItem(
+                      value: 'individual',
+                      child: Text('👤 Individual Therapy',
+                          style: TextStyle(color: Colors.white))),
+                  DropdownMenuItem(
+                      value: 'group',
+                      child: Text('👥 Group Therapy',
+                          style: TextStyle(color: Colors.white))),
+                  DropdownMenuItem(
+                      value: 'initial',
+                      child: Text('🆕 Initial Consultation',
+                          style: TextStyle(color: Colors.white))),
+                  DropdownMenuItem(
+                      value: 'followup',
+                      child: Text('🔄 Follow-up Session',
+                          style: TextStyle(color: Colors.white))),
                 ],
                 onChanged: (type) => setState(() => _selectedType = type!),
               ),
               const SizedBox(height: 16),
-              
+
               // Date and time
               Row(
                 children: [
@@ -449,7 +615,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Date', style: TextStyle(color: Colors.white70)),
+                        const Text('Date',
+                            style: TextStyle(color: Colors.white70)),
                         const SizedBox(height: 8),
                         ElevatedButton.icon(
                           onPressed: () async {
@@ -457,12 +624,15 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               context: context,
                               initialDate: _selectedDate,
                               firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(const Duration(days: 365)),
+                              lastDate:
+                                  DateTime.now().add(const Duration(days: 365)),
                             );
-                            if (date != null) setState(() => _selectedDate = date);
+                            if (date != null)
+                              setState(() => _selectedDate = date);
                           },
                           icon: const Icon(Icons.calendar_today),
-                          label: Text(DateFormat('MMM dd').format(_selectedDate)),
+                          label:
+                              Text(DateFormat('MMM dd').format(_selectedDate)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.backgroundDark,
                           ),
@@ -475,7 +645,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Time', style: TextStyle(color: Colors.white70)),
+                        const Text('Time',
+                            style: TextStyle(color: Colors.white70)),
                         const SizedBox(height: 8),
                         ElevatedButton.icon(
                           onPressed: () async {
@@ -483,7 +654,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               context: context,
                               initialTime: _selectedTime,
                             );
-                            if (time != null) setState(() => _selectedTime = time);
+                            if (time != null)
+                              setState(() => _selectedTime = time);
                           },
                           icon: const Icon(Icons.access_time),
                           label: Text(_selectedTime.format(context)),
@@ -497,9 +669,10 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                 ],
               ),
               const SizedBox(height: 16),
-              
+
               // Duration
-              const Text('Duration (minutes)', style: TextStyle(color: Colors.white70)),
+              const Text('Duration (minutes)',
+                  style: TextStyle(color: Colors.white70)),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -513,17 +686,20 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                 ],
               ),
               const SizedBox(height: 16),
-              
+
               // Virtual checkbox
               CheckboxListTile(
                 value: _isVirtual,
-                onChanged: (value) => setState(() => _isVirtual = value ?? false),
-                title: const Text('Virtual Session', style: TextStyle(color: Colors.white)),
+                onChanged: (value) =>
+                    setState(() => _isVirtual = value ?? false),
+                title: const Text('Virtual Session',
+                    style: TextStyle(color: Colors.white)),
                 activeColor: AppTheme.primaryIndigo,
                 tileColor: AppTheme.backgroundDark,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
-              
+
               // Meeting link (if virtual)
               if (_isVirtual) ...[
                 const SizedBox(height: 12),
@@ -535,12 +711,13 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                     labelStyle: const TextStyle(color: Colors.white70),
                     filled: true,
                     fillColor: AppTheme.backgroundDark,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
               const SizedBox(height: 16),
-              
+
               // Notes
               TextField(
                 controller: _notesController,
@@ -551,7 +728,8 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                   labelStyle: const TextStyle(color: Colors.white70),
                   filled: true,
                   fillColor: AppTheme.backgroundDark,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ],
@@ -584,7 +762,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           color: isSelected ? AppTheme.primaryIndigo : AppTheme.backgroundDark,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? AppTheme.primaryIndigo : Colors.white.withOpacity(0.2),
+            color: isSelected
+                ? AppTheme.primaryIndigo
+                : Colors.white.withOpacity(0.2),
           ),
         ),
         child: Text(
@@ -624,9 +804,11 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       durationMinutes: _durationMinutes,
       type: _selectedType,
       status: 'scheduled',
-      notes: _notesController.text.trim().isNotEmpty ? _notesController.text.trim() : null,
-      meetingLink: _isVirtual && _meetingLinkController.text.trim().isNotEmpty 
-          ? _meetingLinkController.text.trim() 
+      notes: _notesController.text.trim().isNotEmpty
+          ? _notesController.text.trim()
+          : null,
+      meetingLink: _isVirtual && _meetingLinkController.text.trim().isNotEmpty
+          ? _meetingLinkController.text.trim()
           : null,
       isVirtual: _isVirtual,
       createdAt: DateTime.now(),
@@ -655,7 +837,8 @@ class _AppointmentDetailsDialog extends StatelessWidget {
       backgroundColor: AppTheme.cardDark,
       title: Row(
         children: [
-          const Text('Appointment Details', style: TextStyle(color: Colors.white)),
+          const Text('Appointment Details',
+              style: TextStyle(color: Colors.white)),
           const Spacer(),
           IconButton(
             icon: const Icon(Icons.delete, color: Colors.red),
@@ -672,18 +855,32 @@ class _AppointmentDetailsDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildInfoRow('Patient', appointment.patientName, Icons.person),
-            _buildInfoRow('Type', _formatType(appointment.type), Icons.category),
-            _buildInfoRow('Date', DateFormat('MMM dd, yyyy').format(appointment.scheduledAt), Icons.calendar_today),
-            _buildInfoRow('Time', DateFormat('h:mm a').format(appointment.scheduledAt), Icons.access_time),
-            _buildInfoRow('Duration', '${appointment.durationMinutes} minutes', Icons.timer),
-            _buildInfoRow('Status', appointment.status.toUpperCase(), Icons.info),
-            if (appointment.isVirtual) _buildInfoRow('Virtual', 'Yes', Icons.videocam),
-            if (appointment.meetingLink != null) _buildInfoRow('Link', appointment.meetingLink!, Icons.link),
+            _buildInfoRow(
+                'Type', _formatType(appointment.type), Icons.category),
+            _buildInfoRow(
+                'Date',
+                DateFormat('MMM dd, yyyy').format(appointment.scheduledAt),
+                Icons.calendar_today),
+            _buildInfoRow(
+                'Time',
+                DateFormat('h:mm a').format(appointment.scheduledAt),
+                Icons.access_time),
+            _buildInfoRow('Duration', '${appointment.durationMinutes} minutes',
+                Icons.timer),
+            _buildInfoRow(
+                'Status', appointment.status.toUpperCase(), Icons.info),
+            if (appointment.isVirtual)
+              _buildInfoRow('Virtual', 'Yes', Icons.videocam),
+            if (appointment.meetingLink != null)
+              _buildInfoRow('Link', appointment.meetingLink!, Icons.link),
             if (appointment.notes != null) ...[
               const SizedBox(height: 12),
-              const Text('Notes:', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
+              const Text('Notes:',
+                  style: TextStyle(
+                      color: Colors.white70, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              Text(appointment.notes!, style: const TextStyle(color: Colors.white)),
+              Text(appointment.notes!,
+                  style: const TextStyle(color: Colors.white)),
             ],
           ],
         ),
@@ -696,15 +893,18 @@ class _AppointmentDetailsDialog extends StatelessWidget {
               Navigator.pop(context);
               onUpdate(updated);
             },
-            child: const Text('Cancel Appointment', style: TextStyle(color: Colors.orange)),
+            child: const Text('Cancel Appointment',
+                style: TextStyle(color: Colors.orange)),
           ),
           ElevatedButton(
             onPressed: () {
-              final updated = appointment.copyWith(status: 'completed', completedAt: DateTime.now());
+              final updated = appointment.copyWith(
+                  status: 'completed', completedAt: DateTime.now());
               Navigator.pop(context);
               onUpdate(updated);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.safeGreen),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: AppTheme.safeGreen),
             child: const Text('Mark Complete'),
           ),
         ],
@@ -723,7 +923,9 @@ class _AppointmentDetailsDialog extends StatelessWidget {
         children: [
           Icon(icon, size: 20, color: AppTheme.primaryIndigo),
           const SizedBox(width: 12),
-          Text('$label:', style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
+          Text('$label:',
+              style: const TextStyle(
+                  color: Colors.white70, fontWeight: FontWeight.bold)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(value, style: const TextStyle(color: Colors.white)),

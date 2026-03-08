@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
+import 'patient_auth_screen.dart';
 import '../therapist/therapist_dashboard_screen.dart';
 import 'password_recovery_screen.dart';
 import 'role_selection_screen.dart';
@@ -115,6 +117,44 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AppConfig.therapistAccessEnabled) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Therapist Access Disabled')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lock_outline, size: 56, color: AppTheme.warningAmber),
+                const SizedBox(height: 12),
+                const Text(
+                  'This build is configured for patient-only access.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Build with --dart-define=APP_MODE=unified for therapist login.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const PatientAuthScreen()),
+                    );
+                  },
+                  child: const Text('Open Patient Login'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/app_theme.dart';
 import 'daily_checkin_screen.dart';
+import 'patient_appointments_screen.dart';
 import 'voice_journal_screen.dart';
 import 'my_twin_screen.dart';
 import 'ethics_control_screen.dart';
@@ -26,6 +27,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
   final List<Widget> _screens = const [
     DailyCheckInScreen(),
+    PatientAppointmentsScreen(),
     VoiceJournalScreen(),
     MyTwinScreen(),
     EthicsControlScreen(),
@@ -44,7 +46,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppTheme.cardDark,
-        title: const Text('MindTwin - Patient Portal'),
+        title: const Text('Patient Care Portal'),
         actions: [
           IconButton(
             icon: const Icon(Icons.chat),
@@ -95,6 +97,10 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
             NavigationDestination(
               icon: Icon(Icons.edit_note),
               label: 'Check-In',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_month),
+              label: 'Book',
             ),
             NavigationDestination(
               icon: Icon(Icons.mic),
@@ -219,7 +225,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
       await _authService.logout();
       if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil(
-          '/',
+          '/auth',
           (route) => false,
         );
       }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import 'patient_auth_screen.dart';
 import 'therapist_auth_screen.dart';
@@ -82,41 +83,46 @@ class RoleSelectionScreen extends StatelessWidget {
                 ),
                       const SizedBox(height: 28),
                 
-                      // Patient Button
-                      _buildRoleCard(
-                  context: context,
-                  title: 'Patient',
-                  subtitle: 'Track your mental wellness journey',
-                  icon: '🌱',
-                  color: AppTheme.primaryIndigo,
-                  onTap: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const PatientAuthScreen(),
-                      ),
-                    );
-                  },
-                ),
-                      const SizedBox(height: 20),
-                
-                      // Therapist Button
-                      _buildRoleCard(
-                  context: context,
-                  title: 'Therapist',
-                  subtitle: 'Manage patients and clinical tools',
-                  icon: '👨‍⚕️',
-                  color: AppTheme.accentCyan,
-                  onTap: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const TherapistAuthScreen(),
-                      ),
-                    );
-                  },
-                ),
-                      const SizedBox(height: 36),
+                      if (AppConfig.patientAccessEnabled) ...[
+                        // Patient Button
+                        _buildRoleCard(
+                          context: context,
+                          title: 'Patient',
+                          subtitle: 'Track your mental wellness journey',
+                          icon: '🌱',
+                          color: AppTheme.primaryIndigo,
+                          onTap: () {
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const PatientAuthScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+
+                      if (AppConfig.therapistAccessEnabled) ...[
+                        // Therapist Button
+                        _buildRoleCard(
+                          context: context,
+                          title: 'Therapist',
+                          subtitle: 'Manage patients and clinical tools',
+                          icon: '👨‍⚕️',
+                          color: AppTheme.accentCyan,
+                          onTap: () {
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const TherapistAuthScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 36),
+                      ] else
+                        const SizedBox(height: 16),
                 
                       // Info note
                       Container(
@@ -134,7 +140,11 @@ class RoleSelectionScreen extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'Choose your role to access personalized features',
+                          AppConfig.therapistAccessEnabled
+                              ? 'Choose your role to access personalized features'
+                              : AppConfig.isPatientOnlyMode
+                                ? 'Patient app mode enabled (${AppConfig.modeLabel}). Therapist access is intentionally hidden.'
+                                : 'Therapist app mode enabled (${AppConfig.modeLabel}). Patient access is intentionally hidden.',
                           style: TextStyle(
                             color: Colors.white.withOpacity(0.6),
                             fontSize: 12,

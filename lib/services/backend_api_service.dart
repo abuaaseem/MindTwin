@@ -5,6 +5,8 @@ import 'token_service.dart';
 class BackendApiService {
   static const String _baseUrl =
       String.fromEnvironment('MINDTWIN_API_BASE_URL', defaultValue: '');
+  static const String _clinicCode =
+      String.fromEnvironment('MINDTWIN_CLINIC_CODE', defaultValue: 'DEMO_CLINIC_001');
   
   late final TokenService _tokenService;
   
@@ -13,6 +15,7 @@ class BackendApiService {
   }
 
   bool get isConfigured => _baseUrl.isNotEmpty;
+  String get clinicCode => _clinicCode;
 
   /// Get headers with JWT token
   Future<Map<String, String>> _getHeaders() async {
@@ -24,7 +27,7 @@ class BackendApiService {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
-        Uri.parse('$_baseUrl/alerts/sos'),
+        Uri.parse('$_baseUrl/api/alerts/sos'),
         headers: headers,
         body: jsonEncode(payload),
       );
@@ -37,11 +40,13 @@ class BackendApiService {
   Future<bool> sendMessage(Map<String, dynamic> payload) async {
     if (!isConfigured) return false;
     try {
-      final headers = await _getHeaders();
       final response = await http.post(
-        Uri.parse('$_baseUrl/messages'),
-        headers: headers,
-        body: jsonEncode(payload),
+        Uri.parse('$_baseUrl/api/sync/public/chat/send'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'clinicCode': _clinicCode,
+          ...payload,
+        }),
       );
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (_) {
@@ -55,15 +60,18 @@ class BackendApiService {
   ) async {
     if (!isConfigured) return const [];
     try {
-      final headers = await _getHeaders();
       final response = await http.get(
-        Uri.parse('$_baseUrl/messages?userA=$userA&userB=$userB'),
-        headers: headers,
+        Uri.parse('$_baseUrl/api/sync/public/chat/messages?clinicCode=$_clinicCode&userA=$userA&userB=$userB'),
+        headers: {'Content-Type': 'application/json'},
       );
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = jsonDecode(response.body);
-        if (decoded is List) {
-          return decoded.cast<Map<String, dynamic>>();
+        if (decoded is Map<String, dynamic> && decoded['messages'] is List) {
+          return (decoded['messages'] as List)
+              .whereType<Map>()
+              .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+              .cast<Map<String, dynamic>>()
+              .toList();
         }
       }
       return const [];
@@ -78,7 +86,7 @@ class BackendApiService {
     try {
       final headers = await _getHeaders();
       final response = await http.post(
-        Uri.parse('$_baseUrl/users/$userId/fcm-token'),
+        Uri.parse('$_baseUrl/api/users/$userId/fcm-token'),
         headers: headers,
         body: jsonEncode({'token': token}),
       );
@@ -155,6 +163,96 @@ class BackendApiService {
     } catch (e) {
       print('Log creation error: $e');
       return false;
+    }
+  }
+
+  Future<bool> submitSharedCheckin(Map<String, dynamic> payload) async {
+    if (!isConfigured) return false;
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/api/sync/public/checkin'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'clinicCode': _clinicCode,
+          ...payload,
+        }),
+      );
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      print('Shared check-in sync error: $e');
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>> fetchSharedTherapistDashboard({int limit = 80}) async {
+    if (!isConfigured) return {};
+    try {
+      final response = await http.get(
+        Uri.parse(
+          '$_baseUrl/api/sync/public/therapist-dashboard?clinicCode=$_clinicCode&limit=$limit',
+        ),
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          return decoded;
+        }
+      }
+      return {};
+    } catch (e) {
+      print('Therapist shared dashboard fetch error: $e');
+      return {};
+    }
+  }
+
+  Future<bool> bookSharedAppointment(Map<String, dynamic> payload) async {
+    if (!isConfigured) return false;
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/api/sync/public/appointments/book'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'clinicCode': _clinicCode,
+          ...payload,
+        }),
+      );
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      print('Shared appointment booking error: $e');
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchSharedAppointments({String? patientExternalId}) async {
+    if (!isConfigured) return const [];
+    try {
+      final uri = patientExternalId == null || patientExternalId.isEmpty
+          ? Uri.parse('$_baseUrl/api/sync/public/appointments?clinicCode=$_clinicCode')
+          : Uri.parse(
+              '$_baseUrl/api/sync/public/appointments?clinicCode=$_clinicCode&patientExternalId=$patientExternalId',
+            );
+
+      final response = await http.get(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+      );
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic> && decoded['appointments'] is List) {
+          return (decoded['appointments'] as List)
+              .whereType<Map>()
+              .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+              .cast<Map<String, dynamic>>()
+              .toList();
+        }
+      }
+      return const [];
+    } catch (e) {
+      print('Shared appointments fetch error: $e');
+      return const [];
     }
   }
 }

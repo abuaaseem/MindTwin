@@ -6,6 +6,307 @@ const { authMiddleware } = require('../middleware/auth');
 const router = express.Router();
 const db = DatabaseService.getInstance();
 
+// Public sync endpoint for patient app check-ins using clinic code.
+router.post('/public/checkin', (req, res) => {
+  try {
+    const database = db.getDB();
+    const {
+      clinicCode,
+      patientExternalId,
+      patientName,
+      patientEmail,
+      moodScore,
+      sleepHours,
+      anxietyLevel,
+      energyLevel,
+      heartRate,
+      activityLevel,
+      screenTimeHours,
+      riskScore,
+      riskState,
+      wellbeingScore,
+      notes,
+      interventionTitle,
+      companionMessage,
+      explainability,
+      sourcePlatform,
+    } = req.body;
+
+    if (!clinicCode || !patientExternalId) {
+      return res.status(400).json({ error: 'clinicCode and patientExternalId are required' });
+    }
+
+    const id = uuidv4();
+    const stmt = database.prepare(`
+      INSERT INTO shared_checkins (
+        id, clinic_code, patient_external_id, patient_name, patient_email,
+        mood_score, sleep_hours, anxiety_level, energy_level,
+        heart_rate, activity_level, screen_time_hours,
+        risk_score, risk_state, wellbeing_score, notes,
+        intervention_title, companion_message, explainability_json, source_platform
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    stmt.run(
+      id,
+      clinicCode,
+      patientExternalId,
+      patientName || 'Patient',
+      patientEmail || null,
+      moodScore ?? null,
+      sleepHours ?? null,
+      anxietyLevel ?? null,
+      energyLevel ?? null,
+      heartRate ?? null,
+      activityLevel ?? null,
+      screenTimeHours ?? null,
+      riskScore ?? null,
+      riskState || null,
+      wellbeingScore ?? null,
+      notes || null,
+      interventionTitle || null,
+      companionMessage || null,
+      JSON.stringify(explainability || []),
+      sourcePlatform || 'mobile'
+    );
+
+    res.status(201).json({
+      success: true,
+      id,
+      message: 'Check-in synced to shared therapist dashboard',
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('Public check-in sync error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Therapist dashboard fetch endpoint using shared clinic code.
+router.get('/public/therapist-dashboard', (req, res) => {
+  try {
+    const database = db.getDB();
+    const clinicCode = req.query.clinicCode;
+    const limit = Math.min(parseInt(req.query.limit || '50', 10), 200);
+
+    if (!clinicCode) {
+      return res.status(400).json({ error: 'clinicCode query parameter is required' });
+    }
+
+    const entries = database.prepare(`
+      SELECT * FROM shared_checkins
+      WHERE clinic_code = ?
+      ORDER BY created_at DESC
+      LIMIT ?
+    `).all(clinicCode, limit);
+
+    const uniquePatients = new Set(entries.map((e) => e.patient_external_id));
+    const emergencyCount = entries.filter((e) => (e.risk_score || 0) >= 90).length;
+    const highRiskCount = entries.filter((e) => {
+      const score = e.risk_score || 0;
+      return score >= 70 && score < 90;
+    }).length;
+    const monitorCount = entries.filter((e) => {
+      const score = e.risk_score || 0;
+      return score >= 40 && score < 70;
+    }).length;
+
+    const avgRisk = entries.length
+      ? entries.reduce((sum, e) => sum + (e.risk_score || 0), 0) / entries.length
+      : 0;
+
+    res.json({
+      success: true,
+      clinicCode,
+      summary: {
+        totalPatients: uniquePatients.size,
+        emergencyCount,
+        highRiskCount,
+        monitorCount,
+        averageRiskScore: Number(avgRisk.toFixed(2)),
+        checkinCount: entries.length,
+      },
+      entries: entries.map((entry) => ({
+        ...entry,
+        explainability: (() => {
+          try {
+            return JSON.parse(entry.explainability_json || '[]');
+          } catch (_) {
+            return [];
+          }
+        })(),
+      })),
+    });
+  } catch (error) {
+    console.error('Therapist dashboard fetch error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/public/appointments/book', (req, res) => {
+  try {
+    const database = db.getDB();
+    const {
+      clinicCode,
+      patientExternalId,
+      patientName,
+      therapistExternalId,
+      therapistName,
+      scheduledAt,
+      durationMinutes,
+      type,
+      notes,
+      isVirtual,
+    } = req.body;
+
+    if (!clinicCode || !patientExternalId || !scheduledAt) {
+      return res.status(400).json({ error: 'clinicCode, patientExternalId, and scheduledAt are required' });
+    }
+
+    const id = uuidv4();
+    const stmt = database.prepare(`
+      INSERT INTO shared_appointments (
+        id, clinic_code, patient_external_id, patient_name,
+        therapist_external_id, therapist_name,
+        scheduled_at, duration_minutes, type, status, notes, is_virtual
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    stmt.run(
+      id,
+      clinicCode,
+      patientExternalId,
+      patientName || 'Patient',
+      therapistExternalId || 'therapist_main',
+      therapistName || 'Therapist',
+      scheduledAt,
+      durationMinutes || 50,
+      type || 'followup',
+      'scheduled',
+      notes || null,
+      isVirtual ? 1 : 0
+    );
+
+    res.status(201).json({ success: true, id, message: 'Appointment booked' });
+  } catch (error) {
+    console.error('Appointment booking error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/public/appointments', (req, res) => {
+  try {
+    const database = db.getDB();
+    const clinicCode = req.query.clinicCode;
+    const patientExternalId = req.query.patientExternalId;
+
+    if (!clinicCode) {
+      return res.status(400).json({ error: 'clinicCode query parameter is required' });
+    }
+
+    let rows = [];
+    if (patientExternalId) {
+      rows = database.prepare(`
+        SELECT * FROM shared_appointments
+        WHERE clinic_code = ? AND patient_external_id = ?
+        ORDER BY scheduled_at ASC
+      `).all(clinicCode, patientExternalId);
+    } else {
+      rows = database.prepare(`
+        SELECT * FROM shared_appointments
+        WHERE clinic_code = ?
+        ORDER BY scheduled_at ASC
+      `).all(clinicCode);
+    }
+
+    res.json({ success: true, appointments: rows });
+  } catch (error) {
+    console.error('Fetch appointments error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/public/chat/send', (req, res) => {
+  try {
+    const database = db.getDB();
+    const {
+      clinicCode,
+      id,
+      senderId,
+      receiverId,
+      senderName,
+      receiverName,
+      body,
+      timestamp,
+    } = req.body;
+
+    if (!clinicCode || !senderId || !receiverId || !body) {
+      return res.status(400).json({ error: 'clinicCode, senderId, receiverId, and body are required' });
+    }
+
+    const messageId = id || uuidv4();
+    const stmt = database.prepare(`
+      INSERT OR REPLACE INTO shared_messages (
+        id, clinic_code, sender_external_id, receiver_external_id,
+        sender_name, receiver_name, body, timestamp
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    stmt.run(
+      messageId,
+      clinicCode,
+      senderId,
+      receiverId,
+      senderName || null,
+      receiverName || null,
+      body,
+      timestamp || new Date().toISOString()
+    );
+
+    res.status(201).json({ success: true, id: messageId, message: 'Message synced' });
+  } catch (error) {
+    console.error('Shared chat send error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/public/chat/messages', (req, res) => {
+  try {
+    const database = db.getDB();
+    const clinicCode = req.query.clinicCode;
+    const userA = req.query.userA;
+    const userB = req.query.userB;
+
+    if (!clinicCode || !userA || !userB) {
+      return res.status(400).json({ error: 'clinicCode, userA, and userB are required' });
+    }
+
+    const rows = database.prepare(`
+      SELECT * FROM shared_messages
+      WHERE clinic_code = ?
+        AND ((sender_external_id = ? AND receiver_external_id = ?)
+          OR (sender_external_id = ? AND receiver_external_id = ?))
+      ORDER BY COALESCE(timestamp, created_at) ASC
+      LIMIT 300
+    `).all(clinicCode, userA, userB, userB, userA);
+
+    res.json({
+      success: true,
+      messages: rows.map((row) => ({
+        id: row.id,
+        senderId: row.sender_external_id,
+        receiverId: row.receiver_external_id,
+        body: row.body,
+        timestamp: row.timestamp || row.created_at,
+        status: 'sent',
+      })),
+    });
+  } catch (error) {
+    console.error('Shared chat fetch error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Sync patient data (from mobile app)
 router.post('/patient-data', authMiddleware, (req, res) => {
   try {

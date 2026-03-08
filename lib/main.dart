@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/auth/role_selection_screen.dart';
 import 'screens/auth/patient_auth_screen.dart';
@@ -55,17 +56,25 @@ class MindTwinApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final routes = <String, WidgetBuilder>{
+      '/auth': (context) => const RoleSelectionScreen(),
+    };
+
+    if (AppConfig.patientAccessEnabled) {
+      routes['/patient-auth'] = (context) => const PatientAuthScreen();
+      routes['/patient'] = (context) => const PatientHomeScreen();
+    }
+
+    if (AppConfig.therapistAccessEnabled) {
+      routes['/therapist-auth'] = (context) => const TherapistAuthScreen();
+      routes['/therapist'] = (context) => const TherapistDashboardScreen();
+    }
+
     return MaterialApp(
       title: 'MindTwin - AI Digital Twin Mental Health',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkMedicalTheme,
-      routes: {
-        '/auth': (context) => const RoleSelectionScreen(),
-        '/patient-auth': (context) => const PatientAuthScreen(),
-        '/therapist-auth': (context) => const TherapistAuthScreen(),
-        '/patient': (context) => const PatientHomeScreen(),
-        '/therapist': (context) => const TherapistDashboardScreen(),
-      },
+      routes: routes,
       home: const AppEntryScreen(),
     );
   }
@@ -78,14 +87,29 @@ class AppEntryScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final authService = AuthService();
     if (!authService.isAuthenticated) {
+      if (AppConfig.isPatientOnlyMode) {
+        return const PatientAuthScreen();
+      }
+      if (AppConfig.isTherapistOnlyMode) {
+        return const TherapistAuthScreen();
+      }
       return const RoleSelectionScreen();
     }
 
     if (authService.currentRole == 'patient') {
+      if (!AppConfig.patientAccessEnabled) {
+        return const TherapistAuthScreen();
+      }
       return const PatientHomeScreen();
     }
 
-    return const TherapistDashboardScreen();
+    if (AppConfig.therapistAccessEnabled) {
+      return const TherapistDashboardScreen();
+    }
+
+    return AppConfig.patientAccessEnabled
+        ? const PatientAuthScreen()
+        : const TherapistAuthScreen();
   }
 }
 

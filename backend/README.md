@@ -14,7 +14,7 @@ Express.js server for MindTwin mental health platform with SQLite database for t
 
 ## Requirements
 
-- Node.js 14.x or higher
+- Node.js 20.x or higher (Node 22 supported)
 - npm or yarn
 
 ## Installation
@@ -54,6 +54,25 @@ npm run dev
 **Production:**
 ```bash
 npm start
+```
+
+**Always-on background mode (recommended for therapist-patient sharing):**
+```bash
+npm run start:pm2
+npm run save:pm2
+```
+
+**Windows quick scripts (from backend folder):**
+```bat
+run_persistent.bat
+stop_persistent.bat
+```
+
+Useful PM2 commands:
+```bash
+npm run logs:pm2
+npm run restart:pm2
+npm run stop:pm2
 ```
 
 The server will start on `http://localhost:5000` (or your configured PORT)
@@ -96,6 +115,8 @@ Health check: `GET http://localhost:5000/health`
 ### Sync
 - `POST /api/sync/patient-data` - Sync patient data from mobile app
 - `GET /api/sync/pull` - Get updates for mobile app
+- `POST /api/sync/public/checkin` - Public clinic-code check-in sync (patient app)
+- `GET /api/sync/public/therapist-dashboard?clinicCode=...` - Therapist cloud dashboard feed
 
 ## Example Requests
 
@@ -145,7 +166,14 @@ The SQLite database includes the following tables:
 
 1. **Update backend URL in Flutter app:**
    - Set `MINDTWIN_API_BASE_URL` environment variable to your backend URL
+   - Set `MINDTWIN_CLINIC_CODE` to the same value on patient and therapist builds
    - Example: `MINDTWIN_API_BASE_URL=http://localhost:5000`
+
+Example build commands:
+```bash
+flutter build apk --dart-define=APP_MODE=patient --dart-define=MINDTWIN_API_BASE_URL=http://YOUR_IP:5000 --dart-define=MINDTWIN_CLINIC_CODE=CLINIC001
+flutter build apk --dart-define=APP_MODE=unified --dart-define=MINDTWIN_API_BASE_URL=http://YOUR_IP:5000 --dart-define=MINDTWIN_CLINIC_CODE=CLINIC001
+```
 
 2. **Flutter app will automatically:**
    - Use backend for authentication and data storage
