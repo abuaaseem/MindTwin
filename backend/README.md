@@ -75,6 +75,38 @@ npm run restart:pm2
 npm run stop:pm2
 ```
 
+## Always-On Cloud Deployment (Render)
+
+This project now includes deployment files for Render:
+- `render.yaml` (at project root)
+- `backend/Dockerfile`
+- `backend/.dockerignore`
+
+### Why cloud deployment
+- Your app keeps working even if your laptop is off.
+- Chat, shared appointments, and sync stay available 24/7.
+
+### Steps
+1. Push your latest code to GitHub.
+2. In Render, create a new Blueprint service from your GitHub repo.
+3. Render auto-detects `render.yaml` and creates `mindtwin-backend`.
+4. Set secret env vars in Render dashboard:
+   - `JWT_SECRET` (required)
+   - `CORS_ORIGIN` (required for web, for example `https://your-web-domain.com`)
+5. Deploy and wait for health check to pass (`/health`).
+6. Copy your Render URL, for example `https://mindtwin-backend.onrender.com`.
+
+### Flutter build with cloud backend
+```bash
+flutter build apk --dart-define=APP_MODE=patient --dart-define=MINDTWIN_API_BASE_URL=https://mindtwin-backend.onrender.com --dart-define=MINDTWIN_CLINIC_CODE=CLINIC001
+flutter build apk --dart-define=APP_MODE=therapist --dart-define=MINDTWIN_API_BASE_URL=https://mindtwin-backend.onrender.com --dart-define=MINDTWIN_CLINIC_CODE=CLINIC001
+flutter build web --release --dart-define=MINDTWIN_API_BASE_URL=https://mindtwin-backend.onrender.com --dart-define=MINDTWIN_CLINIC_CODE=CLINIC001
+```
+
+### Notes
+- `DATABASE` is configured to `/var/data/mindtwin.db` via `render.yaml`.
+- Render disk storage is persistent for SQLite, but PostgreSQL is recommended for larger production scale.
+
 The server will start on `http://localhost:5000` (or your configured PORT)
 
 Health check: `GET http://localhost:5000/health`
