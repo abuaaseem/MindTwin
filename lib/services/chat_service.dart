@@ -1,96 +1,191 @@
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
-class ChatService {
-  static const String _apiKey = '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';
-  static const String _baseUrl = 'https://openrouter.io/api/v1/chat/completions';
+/// Chat message model
+class ChatMessage {
+  final String id;
+  final String role; // 'user' or 'assistant'
+  final String message;
+  final DateTime timestamp;
 
-  /// Send message to AI and get response
-  Future<String> sendMessage({
-    required String userMessage,
-    required String conversationContext,
+  ChatMessage({
+    required this.id,
+    required this.role,
+    required this.message,
+    required this.timestamp,
+  });
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) {
+    return ChatMessage(
+      id: json['id'] ?? '',
+      role: json['role'] ?? 'user',
+      message: json['message'] ?? '',
+      timestamp: DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String()),
+    );
+  }
+}
+
+/// Chat conversation model
+class ChatConversation {
+  final String id;
+  final List<ChatMessage> messages;
+  final DateTime createdAt;
+  final DateTime lastMessageAt;
+
+  ChatConversation({
+    required this.id,
+    required this.messages,
+    required this.createdAt,
+    required this.lastMessageAt,
+  });
+}
+
+/// Chat service - handles communication with backend LLM API
+class ChatService {
+  static final ChatService _instance = ChatService._internal();
+  
+  late String _baseUrl;
+  late String _userId;
+  late String _userRole;
+  String? _currentConversationId;
+
+  factory ChatService() {
+    return _instance;
+  }
+
+  ChatService._internal();
+
+  /// Initialize the service
+  Future<void> initialize({
+    required String baseUrl,
+    required String userId,
+    required String userRole,
+  }) async {
+    _baseUrl = baseUrl;
+    _userId = userId;
+    _userRole = userRole;
+  }
+
+  /// Send a message and get AI response
+  Future<Map<String, dynamic>> sendMessage(
+    String messageText, {
+    Map<String, dynamic>? context,
   }) async {
     try {
       final response = await http.post(
-        Uri.parse(_baseUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_apiKey',
-          'HTTP-Referer': 'https://mindtwin.app',
-          'X-Title': 'MindTwin',
-        },
+        Uri.parse('$_baseUrl/api/chat/message'),
+        headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'model': 'gpt-3.5-turbo',
-          'messages': [
-            {
-              'role': 'system',
-              'content': 'You are a supportive mental health support assistant for the MindTwin platform. '
-                  'You provide compassionate, evidence-based guidance to patients. '
-                  'You work alongside licensed therapists. '
-                  'Always encourage professional help when needed. '
-                  'Previous context: $conversationContext'
-            },
-            {
-              'role': 'user',
-              'content': userMessage,
-            }
-          ],
-          'max_tokens': 500,
-          'temperature': 0.7,
+          'userId': _userId,
+          'userRole': _userRole,
+          'message': messageText,
+          'conversationId': _currentConversationId,
+          'context': context ?? {},
         }),
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['choices'][0]['message']['content'] ?? 'Unable to get response';
+        _currentConversationId = data['conversationId'];
+        
+        return {
+          'success': true,
+          'conversationId': data['conversationId'],
+          'aiResponse': data['aiResponse'],
+          'tokensUsed': data['tokensUsed'],
+          'remainingBudget': data['remainingBudget'],
+        };
+      } else if (response.statusCode == 429) {
+        final data = jsonDecode(response.body);
+        return {
+          'success': false,
+          'error': data['error'] ?? 'Rate limited or token budget exceeded',
+          'tokenBudget': data['tokenBudget'],
+        };
       } else {
-        return 'I am having trouble connecting right now. Please continue chatting with your therapist.';
+        return {
+          'success': false,
+          'error': 'Failed to send message: ${response.statusCode}',
+        };
       }
     } catch (e) {
-      return 'I am offline at the moment. Your messages are still saved locally.';
+      return {
+        'success': false,
+        'error': 'Network error: ${e.toString()}',
+      };
     }
   }
 
-  /// Therapist-specific: Get patient assessment
-  Future<String> getPatientAssessment({
-    required String patientData,
-  }) async {
+  /// Get conversation history
+  Future<List<ChatMessage>> getConversationHistory(String conversationId) async {
     try {
-      final response = await http.post(
-        Uri.parse(_baseUrl),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_apiKey',
-          'HTTP-Referer': 'https://mindtwin.app',
-          'X-Title': 'MindTwin',
-        },
-        body: jsonEncode({
-          'model': 'gpt-3.5-turbo',
-          'messages': [
-            {
-              'role': 'system',
-              'content': 'You are an AI clinical decision support system for therapists. '
-                  'Analyze the patient data and provide evidence-based clinical insights. '
-                  'Suggest personalized interventions. Be concise and actionable.'
-            },
-            {
-              'role': 'user',
-              'content': 'Analyze this patient: $patientData',
-            }
-          ],
-          'max_tokens': 800,
-          'temperature': 0.5,
-        }),
+      final response = await http.get(
+        Uri.parse('$_baseUrl/api/chat/conversation/$conversationId'),
       );
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['choices'][0]['message']['content'] ?? 'Unable to analyze';
+        final messages = (data['messages'] as List)
+            .map((msg) => ChatMessage.fromJson(msg))
+            .toList();
+        return messages;
       } else {
-        return 'Error: ${response.statusCode}';
+        return [];
       }
     } catch (e) {
-      return 'Connection error: $e';
+      print('Error fetching conversation history: $e');
+      return [];
     }
+  }
+
+  /// Get all conversations for user
+  Future<List<Map<String, dynamic>>> getUserConversations() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$_baseUrl/api/chat/conversations/$_userId'),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return List<Map<String, dynamic>>.from(data['conversations'] ?? []);
+      } else {
+        return [];
+      }
+    } catch (e) {
+      print('Error fetching conversations: $e');
+      return [];
+    }
+  }
+
+  /// Get token usage status
+  Future<Map<String, dynamic>> getTokenStatus() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$_baseUrl/api/chat/tokens/status'),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        return data['tokenStatus'] ?? {};
+      } else {
+        return {};
+      }
+    } catch (e) {
+      print('Error fetching token status: $e');
+      return {};
+    }
+  }
+
+  /// Get current conversation ID
+  String? get currentConversationId => _currentConversationId;
+
+  /// Set conversation ID (for loading existing conversations)
+  void setConversationId(String conversationId) {
+    _currentConversationId = conversationId;
+  }
+
+  /// Clear current conversation
+  void clearConversation() {
+    _currentConversationId = null;
   }
 }

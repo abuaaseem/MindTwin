@@ -348,6 +348,19 @@ class DatabaseService {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (patient_id) REFERENCES patients(id),
         FOREIGN KEY (therapist_id) REFERENCES users(id)
+      )`,
+
+      // AI Chat messages (OpenRouter LLM integration)
+      `CREATE TABLE IF NOT EXISTS chat_messages (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        user_role TEXT NOT NULL,
+        conversation_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        message TEXT NOT NULL,
+        tokens_used INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id)
       )`
     ];
 
@@ -388,6 +401,9 @@ class DatabaseService {
       'CREATE INDEX IF NOT EXISTS idx_clinical_alerts_therapist_id ON clinical_alerts(therapist_id)',
       'CREATE INDEX IF NOT EXISTS idx_clinical_alerts_status ON clinical_alerts(status)',
       'CREATE INDEX IF NOT EXISTS idx_intervention_recommendations_patient_id ON intervention_recommendations(patient_id)',
+      'CREATE INDEX IF NOT EXISTS idx_chat_messages_user_id ON chat_messages(user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation_id ON chat_messages(conversation_id)',
+      'CREATE INDEX IF NOT EXISTS idx_chat_messages_created_at ON chat_messages(created_at)',
     ];
 
     for (const index of indexes) {

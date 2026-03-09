@@ -29,14 +29,12 @@ class _ChatScreenState extends State<ChatScreen> {
   final AuthService _authService = AuthService();
   final DatabaseService _dbService = DatabaseService();
   final BackendApiService _backendApiService = BackendApiService();
-  final ChatService _chatService = ChatService();
   final List<Map<String, dynamic>> _messages = [];
   Timer? _pollTimer;
   String? _currentUserId;
   String _resolvedOtherUserName = '';
   String? _lastIncomingMessageId;
   bool _isLoading = false;
-  String _conversationContext = '';
 
   @override
   void initState() {
@@ -420,24 +418,35 @@ class _ChatScreenState extends State<ChatScreen> {
           widget.otherUserName.toLowerCase().contains('ai');
       if (!widget.isTherapist && isAiConversation) {
         try {
-          final aiResponse = await _chatService.sendMessage(
-            userMessage: message,
-            conversationContext: _conversationContext,
+          // Initialize ChatService if not already done
+          final chatService = ChatService();
+          // Resolve backend URL
+          final baseUrl = await _backendApiService.autoDetectLanBackendUrl() ??
+              'http://localhost:5000';
+
+          await chatService.initialize(
+            baseUrl: baseUrl,
+            userId: senderId,
+            userRole: 'patient',
           );
 
-          final aiMessageId = const Uuid().v4();
-          final aiTimestamp = DateTime.now().toIso8601String();
+          final result = await chatService.sendMessage(message);
 
-          await _dbService.insertMessage(
-            id: aiMessageId,
-            senderId: widget.otherUserId,
-            receiverId: senderId,
-            body: aiResponse,
-            timestamp: aiTimestamp,
-            status: 'sent',
-          );
+          if (result['success'] == true) {
+            final aiResponse =
+                result['aiResponse'] ?? 'I understood your message.';
+            final aiMessageId = const Uuid().v4();
+            final aiTimestamp = DateTime.now().toIso8601String();
 
-          _conversationContext += '\nPatient: $message\nAI: $aiResponse';
+            await _dbService.insertMessage(
+              id: aiMessageId,
+              senderId: widget.otherUserId,
+              receiverId: senderId,
+              body: aiResponse,
+              timestamp: aiTimestamp,
+              status: 'sent',
+            );
+          }
         } catch (e) {
           print('AI response error (using local messaging only): $e');
           // Fallback: just wait for therapist response via direct messaging

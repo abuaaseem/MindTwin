@@ -11,6 +11,7 @@ const alertRoutes = require('./src/routes/alerts');
 const syncRoutes = require('./src/routes/sync');
 const clinicalRoutes = require('./src/routes/clinical');
 const realtimeRoutes = require('./src/routes/realtime');
+const chatRoutes = require('./src/routes/chat');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -44,6 +45,7 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/clinical', clinicalRoutes);
+app.use('/api/chat', chatRoutes);
 app.use('/api/realtime', realtimeRoutes);
 
 // Health check endpoint
