@@ -6,6 +6,68 @@
 
 ---
 
+## 🚀 Quick Start
+
+### Prerequisites
+- ✅ Node.js 16+ installed
+- ✅ Flutter 3.41+ installed
+- ✅ Android SDK or iOS toolchain (for mobile builds)
+
+### Start Backend (Auto-runs on VS Code Open)
+
+**Option 1: Automatic (Recommended)**
+- Open project in VS Code
+- Backend starts automatically ✓
+
+**Option 2: Manual Startup**
+```bash
+# Via VS Code: Ctrl+Shift+B → "Start MindTwin Backend"
+# Or in terminal:
+cd C:\mindtwin\backend && node index.js
+```
+
+**Option 3: Quick Scripts**
+```bash
+# Windows Batch
+C:\mindtwin\start-backend.bat
+
+# PowerShell
+C:\mindtwin\start-backend.ps1
+```
+
+📖 **See [BACKEND_STARTUP.md](./BACKEND_STARTUP.md) for detailed guide**
+
+---
+
+### Test the App
+
+**Web (Edge/Chrome) - Fastest**
+```bash
+flutter run -d edge
+```
+
+**Mobile (Android)**
+```bash
+# Build APK
+flutter build apk --release
+
+# Install on connected device
+adb install build/app/outputs/flutter-apk/app-release.apk
+```
+
+**Windows Desktop**
+```bash
+flutter run -d windows
+```
+
+### Backend Configuration (for mobile on different PC)
+
+1. Launch app → Settings ⚙️ → Backend Configuration
+2. Enter your PC IP: `http://<YOUR_PC_IP>:5000`
+3. Test connection → Save
+
+---
+
 ## 🎯 Core Objective
 
 Build a comprehensive mental health prediction and intervention system leveraging:

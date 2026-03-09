@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import 'patient_auth_screen.dart';
 import '../therapist/therapist_dashboard_screen.dart';
+import '../common/backend_config_screen.dart';
 import 'password_recovery_screen.dart';
 import 'role_selection_screen.dart';
 
@@ -156,6 +157,31 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
     }
 
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
+            );
+          },
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_rounded, color: Colors.white),
+            tooltip: 'Backend Configuration',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const BackendConfigScreen()),
+              );
+            },
+          ),
+        ],
+      ),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -170,21 +196,10 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
         child: SafeArea(
           child: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Back button
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(builder: (_) => const RoleSelectionScreen()),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
 
                   // Header
                   Center(
