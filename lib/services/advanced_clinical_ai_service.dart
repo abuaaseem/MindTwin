@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import '../models/daily_log.dart';
 import '../models/intervention.dart';
 import 'database_service.dart';
@@ -330,12 +328,36 @@ class AdvancedClinicalAIService {
         };
       }
 
-      final random = Random(42);
-      // Placeholder ranges to keep this feature demo-friendly until native wearable SDK integration is wired.
+      double sleepRiskTotal = 0;
+      double activityRiskTotal = 0;
+      double screenTimeRiskTotal = 0;
+      int sleepSamples = 0;
+      int activitySamples = 0;
+      int screenSamples = 0;
+
+      for (final patient in patients) {
+        final logs = await _dbService.getDailyLogs(patient.id);
+        for (final log in logs.take(14)) {
+          // Sleep risk is derived from deviation below healthy sleep duration.
+          sleepRiskTotal += ((8.0 - log.sleepHours).clamp(0.0, 8.0) / 8.0) * 100.0;
+          sleepSamples++;
+
+          // Activity proxy: lower self-report score indicates reduced activity/energy.
+          activityRiskTotal += (100.0 - log.selfReportScore).clamp(0.0, 100.0);
+          activitySamples++;
+
+          // Screen-time signal is not available in current daily log schema.
+          // Keep this at 0 until real wearable/app telemetry is stored.
+          screenTimeRiskTotal += 0;
+          screenSamples++;
+        }
+      }
+
       return {
-        'sleepRisk': 45 + random.nextDouble() * 25,
-        'activityRisk': 35 + random.nextDouble() * 30,
-        'screenTimeRisk': 25 + random.nextDouble() * 30,
+        'sleepRisk': sleepSamples == 0 ? 0 : sleepRiskTotal / sleepSamples,
+        'activityRisk': activitySamples == 0 ? 0 : activityRiskTotal / activitySamples,
+        'screenTimeRisk':
+            screenSamples == 0 ? 0 : screenTimeRiskTotal / screenSamples,
       };
     } catch (_) {
       return {

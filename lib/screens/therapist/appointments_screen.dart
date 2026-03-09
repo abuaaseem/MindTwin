@@ -24,6 +24,30 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   bool _isLoading = true;
   String _filterStatus = 'all'; // all, scheduled, completed, cancelled
 
+  String _normalizeStatus(String? raw) {
+    final normalized = (raw ?? '').trim().toLowerCase();
+    if (normalized == 'complete') return 'completed';
+    if (normalized == 'canceled') return 'cancelled';
+    if (normalized == 'no_show' || normalized == 'no-show') return 'noshow';
+    if (normalized.isEmpty) return 'scheduled';
+    return normalized;
+  }
+
+  String _statusLabel(String rawStatus) {
+    switch (_normalizeStatus(rawStatus)) {
+      case 'scheduled':
+        return 'Scheduled';
+      case 'completed':
+        return 'Completed';
+      case 'cancelled':
+        return 'Cancelled';
+      case 'noshow':
+        return 'No Show';
+      default:
+        return rawStatus;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -53,7 +77,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           scheduledAt: DateTime.tryParse(rawScheduled) ?? DateTime.now(),
           durationMinutes: (row['duration_minutes'] as num?)?.toInt() ?? 50,
           type: (row['type'] ?? 'followup').toString(),
-          status: (row['status'] ?? 'scheduled').toString(),
+          status: _normalizeStatus((row['status'] ?? 'scheduled').toString()),
           notes: row['notes']?.toString(),
           isVirtual: ((row['is_virtual'] as num?)?.toInt() ?? 0) == 1,
           createdAt: DateTime.tryParse(
@@ -67,7 +91,21 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         for (final a in localAppointments) a.id: a,
       };
       for (final a in remoteAppointments) {
-        merged[a.id] = a;
+        final existing = merged[a.id];
+        if (existing == null) {
+          merged[a.id] = a;
+          continue;
+        }
+
+        final localStatus = _normalizeStatus(existing.status);
+        final remoteStatus = _normalizeStatus(a.status);
+        final shouldPreserveLocal =
+            (localStatus == 'completed' ||
+                localStatus == 'cancelled' ||
+                localStatus == 'noshow') &&
+            remoteStatus == 'scheduled';
+
+        merged[a.id] = shouldPreserveLocal ? existing : a;
       }
 
       final appointments = merged.values.toList()
@@ -86,7 +124,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   List<Appointment> get _filteredAppointments {
     if (_filterStatus == 'all') return _appointments;
-    return _appointments.where((a) => a.status == _filterStatus).toList();
+    return _appointments
+        .where((a) => _normalizeStatus(a.status) == _filterStatus)
+        .toList();
   }
 
   @override
@@ -141,6 +181,30 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                         _buildFilterChip('Cancelled', 'cancelled'),
                       ],
                     ),
+                  ),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Row(
+                    children: [
+                      Text(
+                        '${_filteredAppointments.length} appointment(s)',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.7),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'Filter: ${_filterStatus == 'all' ? 'All' : _statusLabel(_filterStatus)}',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.5),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
 
@@ -231,7 +295,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   Widget _buildAppointmentCard(Appointment appointment) {
     final isPast = appointment.scheduledAt.isBefore(DateTime.now());
-    final statusColor = _getStatusColor(appointment.status);
+    final normalizedStatus = _normalizeStatus(appointment.status);
+    final statusColor = _getStatusColor(normalizedStatus);
     final typeIcon = _getTypeIcon(appointment.type);
 
     return Container(
@@ -318,7 +383,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            appointment.status.toUpperCase(),
+                            _statusLabel(normalizedStatus).toUpperCase(),
                             style: TextStyle(
                               color: statusColor,
                               fontSize: 11,
@@ -424,6 +489,39 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     ),
                   ),
                 ],
+
+                if (normalizedStatus == 'scheduled') ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _markAppointmentCancelled(appointment),
+                          icon: const Icon(Icons.cancel_outlined, size: 18),
+                          label: const Text('Cancel'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.riskRed,
+                            side: BorderSide(
+                              color: AppTheme.riskRed.withOpacity(0.6),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _markAppointmentComplete(appointment),
+                          icon: const Icon(Icons.check_circle_outline, size: 18),
+                          label: const Text('Mark Complete'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.safeGreen,
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -466,8 +564,31 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
+  Future<void> _markAppointmentComplete(Appointment appointment) async {
+    final updated = appointment.copyWith(
+      status: 'completed',
+      completedAt: DateTime.now(),
+    );
+    await _dbService.updateAppointment(updated);
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Appointment marked as completed.')),
+    );
+  }
+
+  Future<void> _markAppointmentCancelled(Appointment appointment) async {
+    final updated = appointment.copyWith(status: 'cancelled');
+    await _dbService.updateAppointment(updated);
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Appointment marked as cancelled.')),
+    );
+  }
+
   Color _getStatusColor(String status) {
-    switch (status) {
+    switch (_normalizeStatus(status)) {
       case 'scheduled':
         return AppTheme.primaryIndigo;
       case 'completed':
@@ -891,6 +1012,26 @@ class _AppointmentDetailsDialog extends StatelessWidget {
     required this.onDelete,
   });
 
+  String _statusLabel(String rawStatus) {
+    final normalized = rawStatus.trim().toLowerCase();
+    switch (normalized) {
+      case 'scheduled':
+        return 'Scheduled';
+      case 'completed':
+      case 'complete':
+        return 'Completed';
+      case 'cancelled':
+      case 'canceled':
+        return 'Cancelled';
+      case 'noshow':
+      case 'no_show':
+      case 'no-show':
+        return 'No Show';
+      default:
+        return rawStatus;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -928,7 +1069,7 @@ class _AppointmentDetailsDialog extends StatelessWidget {
             _buildInfoRow('Duration', '${appointment.durationMinutes} minutes',
                 Icons.timer),
             _buildInfoRow(
-                'Status', appointment.status.toUpperCase(), Icons.info),
+              'Status', _statusLabel(appointment.status), Icons.info),
             if (appointment.isVirtual)
               _buildInfoRow('Virtual', 'Yes', Icons.videocam),
             if (appointment.meetingLink != null)

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pdf/widgets.dart' as pw;
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../services/backend_api_service.dart';
@@ -328,9 +328,9 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
             // Export Data
             _buildActionButton(
               icon: Icons.download,
-              title: 'Export Your Data',
-              description: 'Download all your data as JSON',
-              onPressed: _exportData,
+              title: 'Download Total Data (PDF)',
+              description: 'Generate a complete PDF summary of your records',
+              onPressed: _downloadTotalDataPdf,
               color: AppTheme.safeGreen,
               isLoading: _isLoading,
             ),
@@ -526,7 +526,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
     );
   }
 
-  Future<void> _exportData() async {
+  Future<void> _downloadTotalDataPdf() async {
     setState(() => _isLoading = true);
 
     try {
@@ -537,25 +537,75 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
       final journals = await _dbService.getVoiceJournals(userId);
       final alerts = await _dbService.getCrisisAlerts(userId);
 
-      final exportData = {
-        'exportDate': DateTime.now().toIso8601String(),
-        'userId': userId,
-        'dailyLogs': logs.map((l) => l.toJson()).toList(),
-        'voiceJournals': journals,
-        'crisisAlerts': alerts.map((a) => a.toJson()).toList(),
-      };
+      final pdf = pw.Document();
+      final generatedAt = DateTime.now();
 
-      final jsonString = jsonEncode(exportData);
+      pdf.addPage(
+        pw.MultiPage(
+          build: (context) => [
+            pw.Header(
+              level: 0,
+              child: pw.Text('MindTwin Patient Data Export', style: pw.TextStyle(fontSize: 22)),
+            ),
+            pw.Text('Generated: ${generatedAt.toIso8601String()}'),
+            pw.Text('User ID: $userId'),
+            pw.SizedBox(height: 10),
+            pw.Text('Summary', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+            pw.Bullet(text: 'Daily Logs: ${logs.length}'),
+            pw.Bullet(text: 'Voice Journals: ${journals.length}'),
+            pw.Bullet(text: 'Crisis Alerts: ${alerts.length}'),
+            pw.SizedBox(height: 16),
+            pw.Text('Daily Logs', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+            if (logs.isEmpty)
+              pw.Text('No daily logs found.')
+            else
+              ...logs.take(200).map(
+                (log) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 6),
+                  child: pw.Text(
+                    '${log.date}: mood ${log.moodScore.toStringAsFixed(1)}, anxiety ${log.anxietyLevel.toStringAsFixed(1)}, sleep ${log.sleepHours.toStringAsFixed(1)}h, wellbeing ${log.wellbeingScore.toStringAsFixed(1)}',
+                  ),
+                ),
+              ),
+            pw.SizedBox(height: 16),
+            pw.Text('Voice Journals', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+            if (journals.isEmpty)
+              pw.Text('No voice journals found.')
+            else
+              ...journals.take(200).map(
+                (entry) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 6),
+                  child: pw.Text(
+                    '${entry['date'] ?? entry['timestamp'] ?? 'Unknown date'}: duration ${entry['duration'] ?? '-'} sec, sentiment ${entry['sentimentScore'] ?? '-'}',
+                  ),
+                ),
+              ),
+            pw.SizedBox(height: 16),
+            pw.Text('Crisis Alerts', style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+            if (alerts.isEmpty)
+              pw.Text('No crisis alerts found.')
+            else
+              ...alerts.take(200).map(
+                (alert) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 6),
+                  child: pw.Text(
+                    '${alert.timestamp.toIso8601String()}: ${alert.severity.toUpperCase()} - ${alert.reason} (${alert.status})',
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
       
       // Get the application's document directory
       final appDir = await getApplicationDocumentsDirectory();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final fileName = 'mindtwin_export_$timestamp.json';
+      final fileName = 'mindtwin_total_data_$timestamp.pdf';
       final filePath = '${appDir.path}/$fileName';
       
       // Create and write the file
       final file = File(filePath);
-      await file.writeAsString(jsonString);
+      await file.writeAsBytes(await pdf.save());
       
       // Save export date to database
       await _dbService.setDataExportDate(userId);
@@ -564,7 +614,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✅ Data exported: $fileName'),
+            content: Text('✅ PDF downloaded: $fileName'),
             backgroundColor: AppTheme.safeGreen,
             duration: const Duration(seconds: 4),
           ),
@@ -575,7 +625,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('❌ Export error: $e'),
+            content: Text('❌ PDF export error: $e'),
             backgroundColor: AppTheme.riskRed,
           ),
         );

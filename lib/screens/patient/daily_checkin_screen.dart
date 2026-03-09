@@ -36,9 +36,9 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
   double _sleepHours = 7.0;
   double _anxietyLevel = 5.0;
   double _energyLevel = 5.0;
-  double _heartRate = 78.0;
-  double _activityLevel = 6.0;
-  double _screenTimeHours = 4.0;
+  double _heartRate = 0.0;
+  double _activityLevel = 0.0;
+  double _screenTimeHours = 0.0;
   String _notes = '';
   bool _isSubmitting = false;
   bool _wearableConnected = false;
@@ -79,9 +79,10 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
   bool get _isClinicalWearableReady {
     if (!_wearableConnected) return false;
     final metrics = _lastWearableMetrics;
-    if (metrics == null || !metrics.isClinicalComplete) return false;
+    // Require at least live heart-rate stream; remaining metrics can use manual inputs.
+    if (metrics == null || !metrics.hasHeartRate) return false;
     final age = DateTime.now().difference(metrics.timestamp).inSeconds;
-    return age <= 30;
+    return age <= 60;
   }
 
   String get _clinicalReadinessMessage {
@@ -96,12 +97,15 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
 
     final missing = <String>[];
     if (!metrics.hasHeartRate) missing.add('heart rate');
-    if (!metrics.hasSleepQuality) missing.add('sleep quality');
-    if (!metrics.hasActivityLevel) missing.add('activity');
-    if (!metrics.hasScreenTime) missing.add('screen time');
+    if (!metrics.hasSleepQuality) missing.add('sleep quality (optional)');
+    if (!metrics.hasActivityLevel) missing.add('activity (optional)');
+    if (!metrics.hasScreenTime) missing.add('screen time (optional)');
 
     if (missing.isNotEmpty) {
-      return 'Clinical mode blocked: missing ${missing.join(', ')} from watch stream.';
+      if (!metrics.hasHeartRate) {
+        return 'Clinical mode blocked: missing heart rate from watch stream.';
+      }
+      return 'Connected. Using heart-rate stream with manual fallback for missing watch fields.';
     }
 
     final age = DateTime.now().difference(metrics.timestamp).inSeconds;
@@ -145,9 +149,12 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
       setState(() {
         _lastWearableMetrics = metrics;
         _heartRate = metrics.heartRate;
-        _activityLevel = metrics.activityLevel;
-        _screenTimeHours = metrics.screenTimeHours;
-        _sleepHours = metrics.sleepQuality;
+        if (metrics.hasActivityLevel) {
+          _activityLevel = metrics.activityLevel;
+        }
+        if (metrics.hasScreenTime) {
+          _screenTimeHours = metrics.screenTimeHours;
+        }
         _wearableStatusMessage = _clinicalReadinessMessage;
       });
     });

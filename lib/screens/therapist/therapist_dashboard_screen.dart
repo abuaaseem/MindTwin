@@ -6,11 +6,8 @@ import 'dashboard_tab.dart';
 import 'patients_tab.dart';
 import 'simulator_tab.dart';
 import 'federated_tab.dart';
-import 'patient_management_screen.dart';
 import 'message_inbox_screen.dart';
-import 'delivery_timeline_screen.dart';
 import 'treatment_response_dashboard.dart';
-import 'clinical_alerts_dashboard.dart';
 import 'engagement_monitoring_dashboard.dart';
 import 'appointments_screen.dart';
 import 'real_time_alerts_center_screen.dart';
@@ -58,6 +55,33 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
     ),
   ];
 
+  Future<void> _handleQuickAction(String action) async {
+    switch (action) {
+      case 'alerts':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const RealTimeAlertsCenterScreen(),
+          ),
+        );
+        break;
+      case 'reports':
+        await _showPatientsForReports();
+        break;
+      case 'analytics':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const EngagementReminderStatsScreen(),
+          ),
+        );
+        break;
+      case 'logout':
+        await _logout();
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -66,7 +90,7 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
         title: const Text('Therapist Dashboard'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.trending_up),
+            icon: const Icon(Icons.dashboard_customize_rounded),
             tooltip: 'Treatment Response Dashboard',
             onPressed: () => Navigator.push(
               context,
@@ -76,32 +100,12 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.warning_rounded),
-            tooltip: 'Clinical Alerts',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const ClinicalAlertsDashboard(),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.people_outline),
+            icon: const Icon(Icons.people_outline_rounded),
             tooltip: 'Engagement Monitoring',
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => const EngagementMonitoringDashboard(),
-              ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.timeline),
-            tooltip: 'Delivery Timeline',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const DeliveryTimelineScreen(),
               ),
             ),
           ),
@@ -115,45 +119,54 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.person_add),
-            tooltip: 'Manage Patients',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const PatientManagementScreen(),
+          PopupMenuButton<String>(
+            tooltip: 'More actions',
+            icon: const Icon(Icons.more_vert_rounded),
+            color: AppTheme.cardDark,
+            onSelected: _handleQuickAction,
+            itemBuilder: (context) => const [
+              PopupMenuItem<String>(
+                value: 'alerts',
+                child: Row(
+                  children: [
+                    Icon(Icons.notifications_active_rounded, color: Colors.white70, size: 18),
+                    SizedBox(width: 10),
+                    Text('Real-Time Alerts', style: TextStyle(color: Colors.white)),
+                  ],
+                ),
               ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.notifications_active_rounded),
-            tooltip: 'Real-Time Alerts',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const RealTimeAlertsCenterScreen(),
+              PopupMenuItem<String>(
+                value: 'reports',
+                child: Row(
+                  children: [
+                    Icon(Icons.description_rounded, color: Colors.white70, size: 18),
+                    SizedBox(width: 10),
+                    Text('Clinical Reports', style: TextStyle(color: Colors.white)),
+                  ],
+                ),
               ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.description_rounded),
-            tooltip: 'Clinical Reports',
-            onPressed: () => _showPatientsForReports(),
-          ),
-          IconButton(
-            icon: const Icon(Icons.analytics_rounded),
-            tooltip: 'Reminder Analytics',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const EngagementReminderStatsScreen(),
+              PopupMenuItem<String>(
+                value: 'analytics',
+                child: Row(
+                  children: [
+                    Icon(Icons.analytics_rounded, color: Colors.white70, size: 18),
+                    SizedBox(width: 10),
+                    Text('Reminder Analytics', style: TextStyle(color: Colors.white)),
+                  ],
+                ),
               ),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Logout',
-            onPressed: _logout,
+              PopupMenuDivider(),
+              PopupMenuItem<String>(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded, color: Colors.redAccent, size: 18),
+                    SizedBox(width: 10),
+                    Text('Logout', style: TextStyle(color: Colors.redAccent)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -185,6 +198,29 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.primaryIndigo,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            trailing: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Divider(color: Colors.white12, height: 12),
+                  IconButton(
+                    onPressed: _logout,
+                    icon: const Icon(Icons.logout_rounded),
+                    tooltip: 'Logout',
+                    color: Colors.redAccent,
+                  ),
+                  const Text(
+                    'Logout',
+                    style: TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],

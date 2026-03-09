@@ -355,6 +355,9 @@ class DatabaseService {
       this.db.exec(table);
     }
 
+    // Ensure schema updates are applied for existing databases.
+    this.applyMigrations();
+
     // Create indexes for better query performance
     const indexes = [
       'CREATE INDEX IF NOT EXISTS idx_patients_user_id ON patients(user_id)',
@@ -392,6 +395,22 @@ class DatabaseService {
     }
 
     console.log('✅ All tables created successfully');
+  }
+
+  applyMigrations() {
+    // Backfill columns added after initial deployment for shared chat read receipts.
+    const sharedMessagesColumns = this.db
+      .prepare('PRAGMA table_info(shared_messages)')
+      .all()
+      .map((column) => column.name);
+
+    if (!sharedMessagesColumns.includes('is_read')) {
+      this.db.exec('ALTER TABLE shared_messages ADD COLUMN is_read INTEGER DEFAULT 0');
+    }
+
+    if (!sharedMessagesColumns.includes('read_at')) {
+      this.db.exec('ALTER TABLE shared_messages ADD COLUMN read_at TEXT');
+    }
   }
 
   getDB() {

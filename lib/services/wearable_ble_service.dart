@@ -101,10 +101,10 @@ class WearableBleService {
   WearableConnectionState get state => _state;
 
   WearableMetrics _latestMetrics = WearableMetrics(
-    heartRate: 78,
-    activityLevel: 6,
-    screenTimeHours: 4,
-    sleepQuality: 7,
+    heartRate: 0,
+    activityLevel: 0,
+    screenTimeHours: 0,
+    sleepQuality: 0,
     timestamp: DateTime.now(),
     hasHeartRate: false,
     hasActivityLevel: false,
@@ -120,34 +120,39 @@ class WearableBleService {
 
     _setState(WearableConnectionState.scanning);
 
-    final found = <String, WearableDeviceInfo>{};
-    _lastScanDevices.clear();
+    try {
+      final found = <String, WearableDeviceInfo>{};
+      _lastScanDevices.clear();
 
-    _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
-      for (final result in results) {
-        final id = result.device.remoteId.str;
-        final name =
-            result.device.platformName.isNotEmpty
-                ? result.device.platformName
-                : (result.advertisementData.advName.isNotEmpty
-                    ? result.advertisementData.advName
-                    : 'Unknown device');
-        _lastScanDevices[id] = result.device;
-        found[id] = WearableDeviceInfo(id: id, name: name, rssi: result.rssi);
-      }
-    });
+      _scanSubscription = FlutterBluePlus.scanResults.listen((results) {
+        for (final result in results) {
+          final id = result.device.remoteId.str;
+          final name =
+              result.device.platformName.isNotEmpty
+                  ? result.device.platformName
+                  : (result.advertisementData.advName.isNotEmpty
+                      ? result.advertisementData.advName
+                      : 'Unknown device');
+          _lastScanDevices[id] = result.device;
+          found[id] = WearableDeviceInfo(id: id, name: name, rssi: result.rssi);
+        }
+      });
 
-    await FlutterBluePlus.startScan(timeout: Duration(seconds: timeoutSeconds));
-    await Future.delayed(Duration(seconds: timeoutSeconds));
-    await FlutterBluePlus.stopScan();
-    await _scanSubscription?.cancel();
-    _scanSubscription = null;
+      await FlutterBluePlus.startScan(timeout: Duration(seconds: timeoutSeconds));
+      await Future.delayed(Duration(seconds: timeoutSeconds));
+      await FlutterBluePlus.stopScan();
+      await _scanSubscription?.cancel();
+      _scanSubscription = null;
 
-    _setState(WearableConnectionState.disconnected);
+      _setState(WearableConnectionState.disconnected);
 
-    final list = found.values.toList()
-      ..sort((a, b) => b.rssi.compareTo(a.rssi));
-    return list;
+      final list = found.values.toList()
+        ..sort((a, b) => b.rssi.compareTo(a.rssi));
+      return list;
+    } catch (_) {
+      _setState(WearableConnectionState.error);
+      return const [];
+    }
   }
 
   Future<bool> connectToWearable({List<String>? nameHints}) async {
@@ -246,10 +251,10 @@ class WearableBleService {
 
     _connectedDevice = null;
     _latestMetrics = WearableMetrics(
-      heartRate: 78,
-      activityLevel: 6,
-      screenTimeHours: 4,
-      sleepQuality: 7,
+      heartRate: 0,
+      activityLevel: 0,
+      screenTimeHours: 0,
+      sleepQuality: 0,
       timestamp: DateTime.now(),
       hasHeartRate: false,
       hasActivityLevel: false,
@@ -262,16 +267,35 @@ class WearableBleService {
 
   Future<void> _subscribeToMetrics(BluetoothDevice device) async {
     final services = await device.discoverServices();
+    bool hasNotifyChannel = false;
 
     for (final service in services) {
       for (final characteristic in service.characteristics) {
         if (!characteristic.properties.notify) continue;
+        hasNotifyChannel = true;
 
         await characteristic.setNotifyValue(true);
         final sub = characteristic.lastValueStream.listen((value) {
           _handleCharacteristicPacket(characteristic.uuid.str, value);
         });
         _charSubscriptions.add(sub);
+      }
+    }
+
+    // Some watch firmwares don't expose notify for HR. Try a direct read once.
+    if (!hasNotifyChannel) {
+      for (final service in services) {
+        for (final characteristic in service.characteristics) {
+          final uuid = characteristic.uuid.str.toLowerCase();
+          if (!characteristic.properties.read) continue;
+          if (!uuid.contains('2a37')) continue;
+          try {
+            final packet = await characteristic.read();
+            _handleCharacteristicPacket(characteristic.uuid.str, packet);
+          } catch (_) {
+            // Ignore read errors for non-readable devices.
+          }
+        }
       }
     }
   }
