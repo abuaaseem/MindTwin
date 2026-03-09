@@ -6,6 +6,7 @@ import 'patient_appointments_screen.dart';
 import 'voice_journal_screen.dart';
 import 'my_twin_screen.dart';
 import 'ethics_control_screen.dart';
+import 'patient_ai_chat_screen.dart';
 import '../../services/database_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/backend_api_service.dart';
@@ -48,6 +49,26 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
         backgroundColor: AppTheme.cardDark,
         title: const Text('Patient Care Portal'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.smart_toy),
+            tooltip: 'AI Chatbot',
+            onPressed: () {
+              final currentUser = _authService.getCurrentUser();
+              final patientId =
+                  (currentUser?['id'] as String?) ?? 'patient_demo';
+              final patientName =
+                  (currentUser?['name'] as String?) ?? 'Patient';
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => PatientAIChatScreen(
+                    patientId: patientId,
+                    patientName: patientName,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.chat),
             onPressed: () {

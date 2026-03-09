@@ -4,9 +4,11 @@ import '../../core/theme/app_theme.dart';
 import '../../models/patient.dart';
 import '../../models/daily_log.dart';
 import '../../services/database_service.dart';
+import '../../services/auth_service.dart';
 import '../../services/ml_analysis_service.dart' show MLAnalysisService, MentalHealthAnalysis;
 import 'session_notes_screen.dart';
 import 'treatment_plan_screen.dart';
+import 'therapist_ai_chat_screen.dart';
 import '../chat/chat_screen.dart';
 
 class PatientDetailsScreen extends StatefulWidget {
@@ -21,6 +23,7 @@ class PatientDetailsScreen extends StatefulWidget {
 class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
   final DatabaseService _dbService = DatabaseService();
   final MLAnalysisService _mlService = MLAnalysisService();
+  final AuthService _authService = AuthService();
   List<DailyLog> _logs = [];
   MentalHealthAnalysis? _analysis;
   bool _isLoading = true;
@@ -68,6 +71,23 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.smart_toy),
+            tooltip: 'AI Clinical Assistant',
+            onPressed: () {
+              final therapistId = _authService.currentUserId ?? 'therapist_demo';
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TherapistAIChatScreen(
+                    therapistId: therapistId,
+                    patientId: widget.patient.id,
+                    patientName: widget.patient.name,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.chat),
             onPressed: () {

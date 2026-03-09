@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Mindtwin reads health metrics like heart rate, steps, and sleep to improve mental health assessment.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Mindtwin may write wellness records when you submit assessment data.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -30,11 +30,13 @@ class WearableMetrics {
   final double activityLevel;
   final double screenTimeHours;
   final double sleepQuality;
+  final int steps;
   final DateTime timestamp;
   final bool hasHeartRate;
   final bool hasActivityLevel;
   final bool hasScreenTime;
   final bool hasSleepQuality;
+  final bool hasSteps;
   final String source;
 
   const WearableMetrics({
@@ -42,11 +44,13 @@ class WearableMetrics {
     required this.activityLevel,
     required this.screenTimeHours,
     required this.sleepQuality,
+    required this.steps,
     required this.timestamp,
     required this.hasHeartRate,
     required this.hasActivityLevel,
     required this.hasScreenTime,
     required this.hasSleepQuality,
+    required this.hasSteps,
     required this.source,
   });
 
@@ -58,10 +62,12 @@ class WearableMetrics {
     double? activityLevel,
     double? screenTimeHours,
     double? sleepQuality,
+    int? steps,
     bool? hasHeartRate,
     bool? hasActivityLevel,
     bool? hasScreenTime,
     bool? hasSleepQuality,
+    bool? hasSteps,
     String? source,
   }) {
     return WearableMetrics(
@@ -69,11 +75,13 @@ class WearableMetrics {
       activityLevel: activityLevel ?? this.activityLevel,
       screenTimeHours: screenTimeHours ?? this.screenTimeHours,
       sleepQuality: sleepQuality ?? this.sleepQuality,
+      steps: steps ?? this.steps,
       timestamp: DateTime.now(),
       hasHeartRate: hasHeartRate ?? this.hasHeartRate,
       hasActivityLevel: hasActivityLevel ?? this.hasActivityLevel,
       hasScreenTime: hasScreenTime ?? this.hasScreenTime,
       hasSleepQuality: hasSleepQuality ?? this.hasSleepQuality,
+      hasSteps: hasSteps ?? this.hasSteps,
       source: source ?? this.source,
     );
   }
@@ -105,11 +113,13 @@ class WearableBleService {
     activityLevel: 0,
     screenTimeHours: 0,
     sleepQuality: 0,
+    steps: 0,
     timestamp: DateTime.now(),
     hasHeartRate: false,
     hasActivityLevel: false,
     hasScreenTime: false,
     hasSleepQuality: false,
+    hasSteps: false,
     source: 'none',
   );
 
@@ -212,11 +222,13 @@ class WearableBleService {
       activityLevel: _latestMetrics.activityLevel,
       screenTimeHours: _latestMetrics.screenTimeHours,
       sleepQuality: _latestMetrics.sleepQuality,
+      steps: _latestMetrics.steps,
       timestamp: DateTime.now(),
       hasHeartRate: false,
       hasActivityLevel: false,
       hasScreenTime: false,
       hasSleepQuality: false,
+      hasSteps: false,
       source: 'none',
     );
 
@@ -255,11 +267,13 @@ class WearableBleService {
       activityLevel: 0,
       screenTimeHours: 0,
       sleepQuality: 0,
+      steps: 0,
       timestamp: DateTime.now(),
       hasHeartRate: false,
       hasActivityLevel: false,
       hasScreenTime: false,
       hasSleepQuality: false,
+      hasSteps: false,
       source: 'none',
     );
     _setState(WearableConnectionState.disconnected);
@@ -271,7 +285,9 @@ class WearableBleService {
 
     for (final service in services) {
       for (final characteristic in service.characteristics) {
-        if (!characteristic.properties.notify) continue;
+        if (!characteristic.properties.notify && !characteristic.properties.indicate) {
+          continue;
+        }
         hasNotifyChannel = true;
 
         await characteristic.setNotifyValue(true);
@@ -320,15 +336,22 @@ class WearableBleService {
 
     final jsonMetrics = _parseJsonMetrics(data);
     if (jsonMetrics != null) {
+      final parsedSteps = (jsonMetrics['steps'] ?? _latestMetrics.steps.toDouble()).round();
+      final derivedActivity = _deriveActivityLevel(
+        explicitActivity: jsonMetrics['activityLevel'],
+        steps: parsedSteps,
+      );
       _latestMetrics = _latestMetrics.copyWith(
         heartRate: jsonMetrics['heartRate'],
-        activityLevel: jsonMetrics['activityLevel'],
+        activityLevel: derivedActivity,
         screenTimeHours: jsonMetrics['screenTimeHours'],
         sleepQuality: jsonMetrics['sleepQuality'],
+        steps: parsedSteps,
         hasHeartRate: true,
-        hasActivityLevel: true,
-        hasScreenTime: true,
-        hasSleepQuality: true,
+        hasActivityLevel: jsonMetrics['activityLevel'] != null || jsonMetrics['steps'] != null,
+        hasScreenTime: jsonMetrics['screenTimeHours'] != null,
+        hasSleepQuality: jsonMetrics['sleepQuality'] != null,
+        hasSteps: jsonMetrics['steps'] != null,
         source: 'json_packet',
       );
       _metricsController.add(_latestMetrics);
@@ -347,7 +370,7 @@ class WearableBleService {
     return data[1];
   }
 
-  Map<String, double>? _parseJsonMetrics(List<int> data) {
+  Map<String, double?>? _parseJsonMetrics(List<int> data) {
     try {
       final text = utf8.decode(data);
       final decoded = jsonDecode(text);
@@ -359,24 +382,43 @@ class WearableBleService {
         return null;
       }
 
-      final heartRate =
-          asDouble(decoded['heartRate'] ?? decoded['hr']) ?? _latestMetrics.heartRate;
-      final activity = asDouble(decoded['activityLevel'] ?? decoded['activity']) ??
-          _latestMetrics.activityLevel;
-      final screen = asDouble(decoded['screenTimeHours'] ?? decoded['screenTime']) ??
-          _latestMetrics.screenTimeHours;
-      final sleep = asDouble(decoded['sleepQuality'] ?? decoded['sleep']) ??
-          _latestMetrics.sleepQuality;
+      final heartRate = asDouble(decoded['heartRate'] ?? decoded['hr']);
+      final activity = asDouble(decoded['activityLevel'] ?? decoded['activity']);
+      final screen = asDouble(decoded['screenTimeHours'] ?? decoded['screenTime']);
+      final sleep = asDouble(decoded['sleepQuality'] ?? decoded['sleep']);
+      final steps = asDouble(
+        decoded['steps'] ??
+            decoded['stepCount'] ??
+            decoded['footSteps'] ??
+            decoded['totalSteps'],
+      );
 
       return {
-        'heartRate': heartRate.clamp(40.0, 180.0),
-        'activityLevel': activity.clamp(0.0, 10.0),
-        'screenTimeHours': screen.clamp(0.0, 16.0),
-        'sleepQuality': sleep.clamp(0.0, 10.0),
+        'heartRate': heartRate?.clamp(40.0, 180.0),
+        'activityLevel': activity?.clamp(0.0, 10.0),
+        'screenTimeHours': screen?.clamp(0.0, 16.0),
+        'sleepQuality': sleep?.clamp(0.0, 10.0),
+        'steps': steps?.clamp(0.0, 100000.0),
       };
     } catch (_) {
       return null;
     }
+  }
+
+  double _deriveActivityLevel({double? explicitActivity, int? steps}) {
+    if (explicitActivity != null) {
+      return explicitActivity.clamp(0.0, 10.0);
+    }
+
+    if (steps == null) {
+      return _latestMetrics.activityLevel;
+    }
+
+    if (steps <= 2000) return 1.5;
+    if (steps <= 4000) return 3.0;
+    if (steps <= 7000) return 5.0;
+    if (steps <= 10000) return 7.0;
+    return 9.0;
   }
 
   Future<bool> _requestBlePermissions() async {

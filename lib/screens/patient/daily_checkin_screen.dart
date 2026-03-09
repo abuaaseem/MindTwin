@@ -14,6 +14,7 @@ import '../../services/advanced_clinical_ai_service.dart';
 import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 import '../../services/wearable_ble_service.dart';
+import '../../services/universal_watch_health_service.dart';
 
 class DailyCheckInScreen extends StatefulWidget {
   const DailyCheckInScreen({Key? key}) : super(key: key);
@@ -28,8 +29,10 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
   late final AdvancedClinicalAIService _advancedAIService;
   late final BackendApiService _backendApiService;
   late final WearableBleService _wearableBleService;
+  late final UniversalWatchHealthService _universalWatchHealthService;
   StreamSubscription<WearableConnectionState>? _wearableStateSubscription;
   StreamSubscription<WearableMetrics>? _wearableMetricsSubscription;
+  Timer? _platformHealthSyncTimer;
   late AnimationController _pulseController;
   
   double _moodScore = 5.0;
@@ -39,12 +42,15 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
   double _heartRate = 0.0;
   double _activityLevel = 0.0;
   double _screenTimeHours = 0.0;
+  int _footSteps = 0;
   String _notes = '';
   bool _isSubmitting = false;
   bool _wearableConnected = false;
   bool _hasSubmittedAssessment = false;
   bool _isWearableBusy = false;
   String _wearableStatusMessage = 'Watch not connected';
+  bool _platformWatchSyncEnabled = false;
+  DateTime? _lastPlatformHealthAt;
   WearableMetrics? _lastWearableMetrics;
   bool? _lastCloudSyncOk;
   String? _successMessage;
@@ -77,17 +83,34 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
   }
 
   bool get _isClinicalWearableReady {
-    if (!_wearableConnected) return false;
-    final metrics = _lastWearableMetrics;
-    // Require at least live heart-rate stream; remaining metrics can use manual inputs.
-    if (metrics == null || !metrics.hasHeartRate) return false;
-    final age = DateTime.now().difference(metrics.timestamp).inSeconds;
-    return age <= 60;
+    if (_wearableConnected) {
+      final metrics = _lastWearableMetrics;
+      // Require at least live heart-rate stream; remaining metrics can use manual inputs.
+      if (metrics != null && metrics.hasHeartRate) {
+        final age = DateTime.now().difference(metrics.timestamp).inSeconds;
+        if (age <= 60) return true;
+      }
+    }
+
+    // Fallback: allow platform health sync (Apple Health / Health Connect)
+    if (_platformWatchSyncEnabled && _lastPlatformHealthAt != null && _heartRate > 0) {
+      final platformAge = DateTime.now().difference(_lastPlatformHealthAt!).inMinutes;
+      return platformAge <= 120;
+    }
+
+    return false;
   }
 
   String get _clinicalReadinessMessage {
-    if (!_wearableConnected) {
-      return 'Connect wearable before prediction.';
+    if (!_wearableConnected && !_platformWatchSyncEnabled) {
+      return 'Connect wearable or enable phone health sync before prediction.';
+    }
+
+    if (!_wearableConnected && _platformWatchSyncEnabled) {
+      if (_heartRate <= 0) {
+        return 'Health sync active. Waiting for watch heart-rate data from phone health store.';
+      }
+      return 'Using phone health sync (Apple Health / Health Connect).';
     }
 
     final metrics = _lastWearableMetrics;
@@ -124,6 +147,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
     _advancedAIService = AdvancedClinicalAIService();
     _backendApiService = BackendApiService();
     _wearableBleService = WearableBleService();
+    _universalWatchHealthService = UniversalWatchHealthService();
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -155,18 +179,113 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
         if (metrics.hasScreenTime) {
           _screenTimeHours = metrics.screenTimeHours;
         }
+        if (metrics.hasSteps) {
+          _footSteps = metrics.steps;
+        }
         _wearableStatusMessage = _clinicalReadinessMessage;
       });
     });
+
+    _startPlatformHealthSync();
   }
 
   @override
   void dispose() {
     _wearableStateSubscription?.cancel();
     _wearableMetricsSubscription?.cancel();
+    _platformHealthSyncTimer?.cancel();
     _wearableBleService.disconnect();
     _pulseController.dispose();
     super.dispose();
+  }
+
+  Future<void> _startPlatformHealthSync() async {
+    _platformHealthSyncTimer?.cancel();
+
+    final granted = await _universalWatchHealthService.requestReadPermissions();
+    if (!mounted) return;
+
+    setState(() {
+      _platformWatchSyncEnabled = granted;
+      if (granted && !_wearableConnected) {
+        _wearableStatusMessage = 'Phone health sync enabled. You can use Apple Watch/Health Connect data.';
+      }
+    });
+
+    if (!granted) return;
+
+    await _syncFromPlatformHealth();
+    _platformHealthSyncTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+      await _syncFromPlatformHealth();
+    });
+  }
+
+  Future<void> _handlePrimaryAssessmentAction() async {
+    if (_isSubmitting) return;
+
+    if (_isClinicalWearableReady) {
+      await _submitCheckIn();
+      return;
+    }
+
+    // First try enabling platform health sync so watches synced to phone are supported.
+    if (!_platformWatchSyncEnabled) {
+      await _startPlatformHealthSync();
+      if (!mounted) return;
+      if (_platformWatchSyncEnabled) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Health sync enabled. Pulling watch data from phone health store...'),
+            backgroundColor: AppTheme.safeGreen,
+          ),
+        );
+      }
+    }
+
+    // If still not ready, open BLE watch picker for direct connection.
+    if (!_isClinicalWearableReady) {
+      await _showDevicePicker();
+    }
+
+    if (!mounted) return;
+    if (!_isClinicalWearableReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_clinicalReadinessMessage),
+          backgroundColor: AppTheme.warningAmber,
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncFromPlatformHealth() async {
+    if (!_platformWatchSyncEnabled) return;
+    final snapshot = await _universalWatchHealthService.fetchLatest();
+    if (!mounted || snapshot == null) return;
+
+    // Keep BLE stream priority while connected with live metrics.
+    final bleHasFreshHr = _wearableConnected &&
+        (_lastWearableMetrics?.hasHeartRate ?? false) &&
+        DateTime.now().difference(_lastWearableMetrics!.timestamp).inSeconds <= 60;
+
+    setState(() {
+      _lastPlatformHealthAt = snapshot.timestamp;
+      if (!bleHasFreshHr) {
+        _heartRate = snapshot.heartRate;
+      }
+      if (snapshot.steps > 0) {
+        _footSteps = snapshot.steps;
+        _activityLevel = snapshot.activityLevel;
+      }
+      if (snapshot.sleepHours > 0) {
+        _sleepHours = snapshot.sleepHours.clamp(0.0, 12.0);
+      }
+
+      if (!_wearableConnected) {
+        _wearableStatusMessage =
+            'Connected via phone health sync (${snapshot.source})';
+      }
+    });
   }
 
   String _wearableStateLabel(WearableConnectionState state) {
@@ -711,6 +830,9 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                   ),
                   const SizedBox(height: 24),
 
+                  _buildSubmitAssessmentButton(),
+                  const SizedBox(height: 16),
+
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
@@ -773,7 +895,25 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                           label: '${_heartRate.toInt()} bpm',
                           valueDisplay: _heartRate.toInt().toString(),
                           color: _heartRate >= 100 ? AppTheme.riskRed : AppTheme.safeGreen,
-                          enabled: !_wearableConnected,
+                          enabled: !(_wearableConnected && (_lastWearableMetrics?.hasHeartRate ?? false)),
+                        ),
+                        const SizedBox(height: 12),
+                        _buildProfessionalMetric(
+                          icon: Icons.directions_walk,
+                          title: 'Total Foot Steps',
+                          subtitle: 'Step count streamed from wearable device',
+                          value: _footSteps.toDouble(),
+                          onChanged: (val) {
+                            setState(() => _footSteps = val.toInt());
+                          },
+                          min: 0,
+                          max: 25000,
+                          label: _footSteps < 5000
+                              ? 'Low movement'
+                              : (_footSteps < 10000 ? 'Moderate' : 'Great activity'),
+                          valueDisplay: _footSteps.toString(),
+                          color: _footSteps >= 10000 ? AppTheme.safeGreen : AppTheme.warningAmber,
+                          enabled: !(_wearableConnected && (_lastWearableMetrics?.hasSteps ?? false)),
                         ),
                         const SizedBox(height: 12),
                         _buildProfessionalMetric(
@@ -789,7 +929,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                           label: _activityLevel >= 7 ? 'Active' : (_activityLevel >= 4 ? 'Moderate' : 'Low activity'),
                           valueDisplay: _activityLevel.toStringAsFixed(1),
                           color: _activityLevel >= 6 ? AppTheme.safeGreen : AppTheme.warningAmber,
-                          enabled: !_wearableConnected,
+                          enabled: !(_wearableConnected && (_lastWearableMetrics?.hasActivityLevel ?? false)),
                         ),
                         const SizedBox(height: 12),
                         _buildProfessionalMetric(
@@ -805,7 +945,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                           label: '${_screenTimeHours.toStringAsFixed(1)} hours',
                           valueDisplay: _screenTimeHours.toStringAsFixed(1),
                           color: _screenTimeHours > 7 ? AppTheme.riskRed : AppTheme.primaryIndigo,
-                          enabled: !_wearableConnected,
+                          enabled: !(_wearableConnected && (_lastWearableMetrics?.hasScreenTime ?? false)),
                         ),
                       ],
                     ),
@@ -974,54 +1114,6 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-
-                  // Submit Button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      onPressed: (_isSubmitting || !_isClinicalWearableReady) ? null : _submitCheckIn,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryIndigo,
-                        disabledBackgroundColor: AppTheme.primaryIndigo.withOpacity(0.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  Colors.white,
-                                ),
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.save, size: 20),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _wearableConnected
-                                      ? (_isClinicalWearableReady
-                                          ? 'Submit Assessment'
-                                          : 'Waiting For Clinical Watch Data')
-                                      : 'Connect Watch To Submit',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -1329,11 +1421,11 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
     // Guard against rapid multiple submissions
     if (_isSubmitting) return;
 
-    if (!_wearableConnected) {
+    if (!_wearableConnected && !_platformWatchSyncEnabled) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Connect wearable device before submitting assessment.'),
+            content: Text('Connect wearable device or enable phone health sync before submitting assessment.'),
             backgroundColor: AppTheme.warningAmber,
           ),
         );
@@ -1483,6 +1575,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
           'sleepQuality': _sleepHours,
           'activityLevel': _activityLevel,
           'screenTimeHours': _screenTimeHours,
+          'steps': _footSteps,
         },
         'crisisPrediction': {
           'score': advanced.crisisPrediction.riskScore100,
@@ -1514,6 +1607,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
         'heartRate': _heartRate,
         'activityLevel': _activityLevel,
         'screenTimeHours': _screenTimeHours,
+        'steps': _footSteps,
         'notes': _notes,
         'updatedAt': DateTime.now().toIso8601String(),
       };
@@ -1538,6 +1632,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
             'heartRate': _heartRate,
             'activityLevel': _activityLevel,
             'screenTimeHours': _screenTimeHours,
+            'steps': _footSteps,
             'riskScore': advanced.crisisPrediction.riskScore100,
             'riskState': advanced.crisisPrediction.state,
             'wellbeingScore': _wellbeingScore,
@@ -1598,5 +1693,55 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
         );
       }
     }
+  }
+
+  Widget _buildSubmitAssessmentButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: ElevatedButton(
+        onPressed: _isSubmitting ? null : _handlePrimaryAssessmentAction,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTheme.primaryIndigo,
+          disabledBackgroundColor: AppTheme.primaryIndigo.withOpacity(0.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 0,
+        ),
+        child: _isSubmitting
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    Colors.white,
+                  ),
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.save, size: 20),
+                  const SizedBox(width: 8),
+                  Text(
+                    _isClinicalWearableReady
+                        ? 'Submit Assessment Parameters'
+                        : (_wearableConnected || _platformWatchSyncEnabled)
+                        ? (_isClinicalWearableReady
+                            ? 'Submit Assessment Parameters'
+                            : 'Tap To Connect Watch / Sync Health')
+                        : 'Connect Watch / Enable Health Sync',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/theme/app_theme.dart';
 import '../../services/chat_service.dart';
 import '../../services/backend_api_service.dart';
 
@@ -70,6 +71,16 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
           _messages.addAll(history);
           _chatService.setConversationId(latestConv['conversation_id']);
         });
+      } else {
+        // Add welcome message from Ally for new users
+        setState(() {
+          _messages.add(ChatMessage(
+            id: 'welcome_${DateTime.now().millisecondsSinceEpoch}',
+            role: 'assistant',
+            message: 'Hey there! I\'m Ally, your supportive friend. 💙\n\nI\'m here to listen whenever you need someone to talk to. Whether you want to share how you\'re feeling, need some encouragement, or just want to chat - I\'m here for you.\n\nHow are you doing today?',
+            timestamp: DateTime.now(),
+          ));
+        });
       }
     } catch (e) {
       print('Error loading conversation history: $e');
@@ -134,8 +145,20 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.backgroundDark,
       appBar: AppBar(
-        title: const Text('AI Support Chat'),
+        backgroundColor: AppTheme.cardDark,
+        title: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: Colors.blue[100],
+              radius: 16,
+              child: Icon(Icons.favorite, color: Colors.blue[700], size: 18),
+            ),
+            const SizedBox(width: 12),
+            const Text('Ally - Your Support Friend'),
+          ],
+        ),
         elevation: 2,
         actions: [
           Padding(
@@ -155,15 +178,15 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
           if (_errorMessage != null)
             Container(
               padding: const EdgeInsets.all(12),
-              color: Colors.red[100],
+              color: AppTheme.riskRed.withOpacity(0.2),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, color: Colors.red[900]),
+                  Icon(Icons.error_outline, color: AppTheme.riskRed),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: TextStyle(color: Colors.red[900]),
+                      style: const TextStyle(color: Colors.white),
                     ),
                   ),
                 ],
@@ -182,16 +205,16 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                         Text(
                           'Start a conversation',
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Colors.grey[600],
+                                color: Colors.white,
                               ),
                         ),
                         const SizedBox(height: 8),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 32.0),
                           child: Text(
-                            'Chat with our AI support assistant for mental health guidance and coping strategies.',
+                            'Meet Ally, your supportive friend here to listen, understand, and help you feel better. Start chatting whenever you need someone to talk to.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.grey[600]),
+                            style: TextStyle(color: Colors.white.withOpacity(0.7)),
                           ),
                         ),
                       ],
@@ -215,7 +238,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                               padding: const EdgeInsets.only(right: 8.0),
                               child: CircleAvatar(
                                 backgroundColor: Colors.blue[100],
-                                child: Icon(Icons.smart_toy, color: Colors.blue[700]),
+                                child: Icon(Icons.favorite, color: Colors.blue[700]),
                               ),
                             ),
                           Flexible(
@@ -226,7 +249,8 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                               ),
                               margin: const EdgeInsets.symmetric(vertical: 8),
                               decoration: BoxDecoration(
-                                color: isUser ? Colors.blue[600] : Colors.grey[200],
+                                color: isUser ? Colors.blue[600] : AppTheme.cardDark,
+                                border: isUser ? null : Border.all(color: Colors.white.withOpacity(0.1)),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Column(
@@ -237,7 +261,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                                   Text(
                                     message.message,
                                     style: TextStyle(
-                                      color: isUser ? Colors.white : Colors.black87,
+                                      color: Colors.white,
                                       fontSize: 15,
                                     ),
                                   ),
@@ -248,7 +272,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                                       fontSize: 12,
                                       color: isUser
                                           ? Colors.white70
-                                          : Colors.grey[600],
+                                          : Colors.white54,
                                     ),
                                   ),
                                 ],
@@ -259,8 +283,8 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                             Padding(
                               padding: const EdgeInsets.only(left: 8.0),
                               child: CircleAvatar(
-                                backgroundColor: Colors.grey[300],
-                                child: const Icon(Icons.person, color: Colors.grey),
+                                backgroundColor: AppTheme.primaryIndigo,
+                                child: const Icon(Icons.person, color: Colors.white),
                               ),
                             ),
                         ],
@@ -286,7 +310,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text('AI is thinking...'),
+                    const Text('AI is thinking...', style: TextStyle(color: Colors.white70)),
                   ],
                 ),
               ),
@@ -300,9 +324,9 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
               bottom: MediaQuery.of(context).viewInsets.bottom + 12,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.cardDark,
               border: Border(
-                top: BorderSide(color: Colors.grey[300]!),
+                top: BorderSide(color: Colors.white.withOpacity(0.1)),
               ),
             ),
             child: Row(
@@ -310,10 +334,23 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                 Expanded(
                   child: TextField(
                     controller: _messageController,
+                    style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
                       hintText: 'Type your message...',
+                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
+                      fillColor: AppTheme.backgroundDark,
+                      filled: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: const BorderSide(color: AppTheme.primaryIndigo, width: 1.5),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -321,7 +358,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                       ),
                       suffixIcon: _messageController.text.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.close),
+                              icon: const Icon(Icons.close, color: Colors.white70),
                               onPressed: () {
                                 _messageController.clear();
                                 setState(() {});

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/theme/app_theme.dart';
 import '../../services/chat_service.dart';
 import '../../services/backend_api_service.dart';
 
@@ -141,8 +142,10 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.backgroundDark,
       appBar: AppBar(
-        title: Text('AI Clinical Assistant - ${widget.patientName}'),
+        backgroundColor: AppTheme.cardDark,
+        title: Text('Clinical Assistant - ${widget.patientName}'),
         elevation: 2,
         actions: [
           Padding(
@@ -165,7 +168,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
           if (_tokenStatus.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: Colors.blue[50],
+              color: AppTheme.cardDark,
               child: Row(
                 children: [
                   Icon(Icons.electric_bolt, size: 16, color: Colors.blue[700]),
@@ -176,7 +179,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                       child: LinearProgressIndicator(
                         value: ((_tokenStatus['dailyUsed'] as int?) ?? 0) / ((_tokenStatus['dailyBudget'] as int?) ?? 10000),
                         minHeight: 4,
-                        backgroundColor: Colors.grey[300],
+                        backgroundColor: Colors.white24,
                         valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[600]!),
                       ),
                     ),
@@ -184,7 +187,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                   const SizedBox(width: 8),
                   Text(
                     '${((_tokenStatus['percentageUsed'] as String?) ?? '0')}% used',
-                    style: TextStyle(fontSize: 12, color: Colors.blue[700]),
+                    style: TextStyle(fontSize: 12, color: Colors.blue[200]),
                   ),
                 ],
               ),
@@ -194,15 +197,15 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
           if (_errorMessage != null)
             Container(
               padding: const EdgeInsets.all(12),
-              color: Colors.red[100],
+              color: AppTheme.riskRed.withOpacity(0.2),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, color: Colors.red[900]),
+                  Icon(Icons.error_outline, color: AppTheme.riskRed),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: TextStyle(color: Colors.red[900]),
+                      style: const TextStyle(color: Colors.white),
                     ),
                   ),
                 ],
@@ -221,7 +224,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                         Text(
                           'Clinical AI Assistant',
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Colors.grey[600],
+                                color: Colors.white,
                               ),
                         ),
                         const SizedBox(height: 8),
@@ -230,7 +233,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                           child: Text(
                             'Ask questions about patient assessment, treatment planning, or clinical insights.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.grey[600]),
+                            style: TextStyle(color: Colors.white.withOpacity(0.7)),
                           ),
                         ),
                       ],
@@ -265,8 +268,8 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                               ),
                               margin: const EdgeInsets.symmetric(vertical: 8),
                               decoration: BoxDecoration(
-                                color: isTherapist ? Colors.blue[600] : Colors.purple[50],
-                                border: !isTherapist ? Border.all(color: Colors.purple[300]!) : null,
+                                color: isTherapist ? Colors.blue[600] : AppTheme.cardDark,
+                                border: !isTherapist ? Border.all(color: Colors.white.withOpacity(0.1)) : null,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Column(
@@ -277,7 +280,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                                   Text(
                                     message.message,
                                     style: TextStyle(
-                                      color: isTherapist ? Colors.white : Colors.black87,
+                                      color: Colors.white,
                                       fontSize: 15,
                                       height: 1.4,
                                     ),
@@ -289,7 +292,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                                       fontSize: 12,
                                       color: isTherapist
                                           ? Colors.white70
-                                          : Colors.grey[600],
+                                          : Colors.white54,
                                     ),
                                   ),
                                 ],
@@ -328,7 +331,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text('AI is analyzing...'),
+                    const Text('AI is analyzing...', style: TextStyle(color: Colors.white70)),
                   ],
                 ),
               ),
@@ -343,9 +346,9 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
               bottom: MediaQuery.of(context).viewInsets.bottom + 12,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppTheme.cardDark,
               border: Border(
-                top: BorderSide(color: Colors.grey[300]!),
+                top: BorderSide(color: Colors.white.withOpacity(0.1)),
               ),
             ),
             child: Row(
@@ -353,16 +356,29 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                 Expanded(
                   child: TextField(
                     controller: _messageController,
+                    style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
                       hintText: 'Ask about treatment, assessment, or interventions...',
+                      hintStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
+                      fillColor: AppTheme.backgroundDark,
+                      filled: true,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: const BorderSide(color: AppTheme.primaryIndigo, width: 1.5),
                       ),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      prefixIcon: Icon(Icons.search, color: Colors.grey[600]),
+                      prefixIcon: const Icon(Icons.search, color: Colors.white70),
                     ),
                     textCapitalization: TextCapitalization.sentences,
                     maxLines: 3,
