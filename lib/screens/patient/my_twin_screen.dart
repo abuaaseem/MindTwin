@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
@@ -28,27 +30,90 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
     _dbService = DatabaseService();
     _authService = AuthService();
     _mlService = MLAnalysisService();
+    _isLoading = true;
+    _refreshAnalysis();
     _startRealtimeUpdates();
   }
 
   void _startRealtimeUpdates() {
     _updateTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
-      try {
-        final userId = _authService.currentUserId;
-        if (userId != null) {
-          final analysis = await _mlService.analyzePatientHealth(userId);
-          
-          if (mounted) {
-            setState(() {
-              _analysis = analysis;
-              _isLoading = false;
-            });
-          }
-        }
-      } catch (e) {
-        debugPrint('Error updating ML analysis: $e');
-      }
+      await _refreshAnalysis();
     });
+  }
+
+  Future<void> _refreshAnalysis() async {
+    try {
+      final userId = _authService.currentUserId;
+      if (userId == null) return;
+
+      final patient = await _dbService.getPatient(userId);
+      final baseAnalysis = await _mlService.analyzePatientHealth(userId);
+      final prefs = await SharedPreferences.getInstance();
+      final rawSnapshot = prefs.getString('last_assessment_$userId');
+
+      Map<String, dynamic>? snapshot;
+      if (rawSnapshot != null && rawSnapshot.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(rawSnapshot);
+          if (decoded is Map<String, dynamic>) {
+            snapshot = decoded;
+          }
+        } catch (_) {
+          snapshot = null;
+        }
+      }
+
+      final hasSubmittedAssessment =
+          patient != null ||
+          snapshot != null ||
+          (baseAnalysis.detailedMetrics['dataPoints'] ?? 0) > 0;
+
+      if (!mounted) return;
+
+      if (!hasSubmittedAssessment) {
+        setState(() {
+          _analysis = null;
+          _isLoading = false;
+        });
+        return;
+      }
+
+        final snapshotRisk = (snapshot?['riskScore'] as num?)?.toDouble();
+        final syncedRiskScore = (patient?.currentRiskScore ??
+            ((snapshotRisk ?? (baseAnalysis.riskScore * 100)) / 100.0))
+          .clamp(0.0, 1.0);
+
+      setState(() {
+        _analysis = MentalHealthAnalysis(
+          riskScore: syncedRiskScore,
+          riskLevel: _classifyRiskLevel(syncedRiskScore),
+          trendSlope: baseAnalysis.trendSlope,
+          trendDirection: baseAnalysis.trendDirection,
+          prediction: baseAnalysis.prediction,
+          anomalyDetected: baseAnalysis.anomalyDetected,
+          anomalyDescription: baseAnalysis.anomalyDescription,
+          patterns: baseAnalysis.patterns,
+          wellbeingIndex: (1.0 - syncedRiskScore) * 100,
+          recommendation: baseAnalysis.recommendation,
+          detailedMetrics: baseAnalysis.detailedMetrics,
+        );
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Error updating ML analysis: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  String _classifyRiskLevel(double score) {
+    if (score < 0.4) return 'Safe';
+    if (score < 0.7) return 'Monitor';
+    if (score < 0.9) return 'High Risk';
+    return 'Emergency';
   }
 
   Color _getRiskColor(String riskLevel) {
@@ -82,7 +147,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
         backgroundColor: AppTheme.backgroundDark,
         elevation: 0,
       ),
-      body: analysis == null
+      body: _isLoading
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -98,6 +163,30 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                 ],
               ),
             )
+          : analysis == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: const [
+                        Icon(Icons.insights_outlined, size: 40, color: Colors.white54),
+                        SizedBox(height: 12),
+                        Text(
+                          'No submitted assessment yet.',
+                          style: TextStyle(color: Colors.white70, fontSize: 16),
+                          textAlign: TextAlign.center,
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Complete and submit Mental Health Assessment first to generate Digital Twin insights.',
+                          style: TextStyle(color: Colors.white54, fontSize: 12),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
           : SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Column(

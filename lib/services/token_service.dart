@@ -1,6 +1,5 @@
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 
 class TokenService {
   static final TokenService _instance = TokenService._internal();

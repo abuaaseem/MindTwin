@@ -33,6 +33,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<Map<String, dynamic>> _messages = [];
   Timer? _pollTimer;
   String? _currentUserId;
+  String _resolvedOtherUserName = '';
   String? _lastIncomingMessageId;
   bool _isLoading = false;
   String _conversationContext = '';
@@ -41,10 +42,32 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _currentUserId = _authService.currentUserId;
+    _resolvedOtherUserName = widget.otherUserName;
+    _resolveOtherUserName();
     _loadConversation();
     _pollTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       _loadConversation();
     });
+  }
+
+  Future<void> _resolveOtherUserName() async {
+    final userById = _authService.getUserById(widget.otherUserId);
+    if (userById != null && mounted) {
+      setState(() {
+        _resolvedOtherUserName =
+            (userById['name'] ?? widget.otherUserName).toString();
+      });
+      return;
+    }
+
+    try {
+      final patient = await _dbService.getPatient(widget.otherUserId);
+      if (patient != null && mounted) {
+        setState(() {
+          _resolvedOtherUserName = patient.name;
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -70,8 +93,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 radius: 18,
                 backgroundColor: AppTheme.primaryIndigo,
                 child: Text(
-                  widget.otherUserName.isNotEmpty
-                      ? widget.otherUserName[0].toUpperCase()
+                  _resolvedOtherUserName.isNotEmpty
+                      ? _resolvedOtherUserName[0].toUpperCase()
                       : '?',
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
@@ -87,7 +110,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    widget.otherUserName,
+                    _resolvedOtherUserName,
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 16,
@@ -162,11 +185,13 @@ class _ChatScreenState extends State<ChatScreen> {
                     itemBuilder: (context, index) {
                       final message = _messages[_messages.length - 1 - index];
                       final isUser = message['senderId'] == _currentUserId;
+                      final isRead = (message['is_read'] as num?)?.toInt() ?? 0;
                       return _buildMessageBubble(
                         (message['body'] ?? '').toString(),
                         isUser,
                         _formatMessageTime(
                             (message['timestamp'] ?? '').toString()),
+                        isReadByRecipient: isUser && isRead == 1,
                       );
                     },
                   ),
@@ -260,7 +285,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildMessageBubble(String text, bool isUser, String timestamp) {
+  Widget _buildMessageBubble(String text, bool isUser, String timestamp, {bool isReadByRecipient = false}) {
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -330,6 +355,14 @@ class _ChatScreenState extends State<ChatScreen> {
                               : Colors.white.withOpacity(0.5),
                         ),
                       ),
+                      if (isUser && isReadByRecipient) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.check_circle,
+                          size: 12,
+                          color: Colors.white.withOpacity(0.8),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -427,6 +460,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _loadConversation() async {
+    _currentUserId = _authService.currentUserId;
     final userId = _currentUserId;
     if (userId == null) return;
 
@@ -452,6 +486,17 @@ class _ChatScreenState extends State<ChatScreen> {
 
     await _dbService.markConversationAsRead(userId, widget.otherUserId);
 
+    // Auto-mark MY messages (sent by current user) as read when recipient views conversation
+    for (final msg in merged) {
+      if ((msg['senderId'] ?? '') == userId) {
+        final messageId = msg['id']?.toString() ?? '';
+        final isRead = (msg['is_read'] as num?)?.toInt() ?? 0;
+        if (messageId.isNotEmpty && isRead == 0) {
+          await _backendApiService.markMessageRead(messageId);
+        }
+      }
+    }
+
     if (mounted) {
       setState(() {
         _messages
@@ -468,7 +513,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (newestId != null && _lastIncomingMessageId != newestId) {
         _lastIncomingMessageId = newestId;
         await NotificationService.showNewMessage(
-          senderName: widget.otherUserName,
+          senderName: _resolvedOtherUserName,
           preview: (newestIncoming['body'] ?? '').toString(),
         );
       }

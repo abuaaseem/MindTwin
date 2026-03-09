@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
+import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 
 class EthicsControlScreen extends StatefulWidget {
@@ -16,18 +18,116 @@ class EthicsControlScreen extends StatefulWidget {
 class _EthicsControlScreenState extends State<EthicsControlScreen> {
   late final DatabaseService _dbService;
   late final AuthService _authService;
+  late final BackendApiService _backendApiService;
+  final TextEditingController _backendUrlController = TextEditingController();
   
   bool _hipaaCompliantSharing = true;
   bool _federatedResearch = false;
   bool _anonymousDataSharing = true;
   bool _thirdPartyAnalytics = false;
   bool _isLoading = false;
+  bool _isTestingBackend = false;
+  bool _isAutoDetectingBackend = false;
+  String? _statusMessage;
 
   @override
   void initState() {
     super.initState();
     _dbService = DatabaseService();
     _authService = AuthService();
+    _backendApiService = BackendApiService();
+    _loadPrivacySettings();
+    _loadBackendUrl();
+  }
+
+  @override
+  void dispose() {
+    _backendUrlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadBackendUrl() async {
+    final manual = await _backendApiService.getManualBaseUrl();
+    if (!mounted) return;
+    _backendUrlController.text = manual ?? '';
+  }
+
+  Future<void> _saveAndTestBackendUrl() async {
+    final raw = _backendUrlController.text.trim();
+    if (raw.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = 'Enter backend URL like http://192.168.1.10:5000';
+      });
+      return;
+    }
+
+    setState(() {
+      _isTestingBackend = true;
+      _statusMessage = null;
+    });
+
+    await _backendApiService.setManualBaseUrl(raw);
+    final ok = await _backendApiService.testConnection(baseUrl: raw);
+
+    if (!mounted) return;
+    setState(() {
+      _isTestingBackend = false;
+      _statusMessage = ok
+          ? 'Cloud backend connected successfully.'
+          : 'Could not reach backend. Ensure phone and server are on same Wi-Fi and URL is correct.';
+    });
+  }
+
+  Future<void> _autoDetectBackendUrl() async {
+    setState(() {
+      _isAutoDetectingBackend = true;
+      _statusMessage = 'Scanning local network for MindTwin backend...';
+    });
+
+    final detected = await _backendApiService.autoDetectAndSaveBackendUrl();
+
+    if (!mounted) return;
+    setState(() {
+      _isAutoDetectingBackend = false;
+      if (detected != null) {
+        _backendUrlController.text = detected;
+        _statusMessage = 'Backend auto-detected and saved: $detected';
+      } else {
+        _statusMessage = 'Auto-detect failed. Enter URL manually (example: http://192.168.1.10:5000).';
+      }
+    });
+  }
+
+  Future<void> _loadPrivacySettings() async {
+    final userId = _authService.currentUserId;
+    if (userId == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+
+    setState(() {
+      _hipaaCompliantSharing = prefs.getBool('privacy_${userId}_hipaa') ?? true;
+      _federatedResearch = prefs.getBool('privacy_${userId}_federated') ?? false;
+      _anonymousDataSharing = prefs.getBool('privacy_${userId}_anonymous') ?? true;
+      _thirdPartyAnalytics = prefs.getBool('privacy_${userId}_analytics') ?? false;
+    });
+  }
+
+  Future<void> _savePrivacySettings() async {
+    final userId = _authService.currentUserId;
+    if (userId == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('privacy_${userId}_hipaa', _hipaaCompliantSharing);
+    await prefs.setBool('privacy_${userId}_federated', _federatedResearch);
+    await prefs.setBool('privacy_${userId}_anonymous', _anonymousDataSharing);
+    await prefs.setBool('privacy_${userId}_analytics', _thirdPartyAnalytics);
+
+    if (!mounted) return;
+    setState(() {
+      _statusMessage = 'Preferences saved. Sharing rules are now active for this account.';
+    });
   }
 
   @override
@@ -94,6 +194,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
               value: _hipaaCompliantSharing,
               onChanged: (value) {
                 setState(() => _hipaaCompliantSharing = value);
+                _savePrivacySettings();
               },
               icon: Icons.health_and_safety,
               recommended: true,
@@ -107,6 +208,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
               value: _federatedResearch,
               onChanged: (value) {
                 setState(() => _federatedResearch = value);
+                _savePrivacySettings();
               },
               icon: Icons.science,
               recommended: false,
@@ -120,6 +222,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
               value: _anonymousDataSharing,
               onChanged: (value) {
                 setState(() => _anonymousDataSharing = value);
+                _savePrivacySettings();
               },
               icon: Icons.cloud_upload,
               recommended: false,
@@ -133,11 +236,87 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
               value: _thirdPartyAnalytics,
               onChanged: (value) {
                 setState(() => _thirdPartyAnalytics = value);
+                _savePrivacySettings();
               },
               icon: Icons.analytics,
               recommended: false,
             ),
             const SizedBox(height: 32),
+
+            if (_statusMessage != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.safeGreen.withOpacity(0.12),
+                  border: Border.all(color: AppTheme.safeGreen.withOpacity(0.35)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _statusMessage!,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              ),
+
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.cardDark,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white.withOpacity(0.12)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Cloud Sync Server URL',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _backendUrlController,
+                    decoration: const InputDecoration(
+                      hintText: 'http://192.168.1.10:5000',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: _isTestingBackend ? null : _saveAndTestBackendUrl,
+                      icon: _isTestingBackend
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.cloud_done),
+                      label: Text(_isTestingBackend ? 'Testing...' : 'Save & Test Connection'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _isAutoDetectingBackend ? null : _autoDetectBackendUrl,
+                      icon: _isAutoDetectingBackend
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.network_check),
+                      label: Text(
+                        _isAutoDetectingBackend
+                            ? 'Detecting...'
+                            : 'Auto Detect Server',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
             // Data Rights Section
             Text(
@@ -439,8 +618,8 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
       final userId = _authService.currentUserId;
       if (userId == null) throw Exception('Not authenticated');
 
-      // Delete all data
-      await _dbService.deleteAllData();
+      // Delete only current user data
+      await _dbService.deleteUserData(userId);
       await _dbService.setDataDeleteDate(userId);
       
       // Logout

@@ -53,6 +53,18 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
           
           unreadMap[patient.id] = unreadCount;
           
+          // Get last message sent by therapist to this patient for read status
+          final lastTherapistMessage = messages
+              .where((m) => m['senderId'] == therapistId)
+              .toList()
+              .reversed
+              .firstWhere(
+                (m) => true,
+                orElse: () => <String, dynamic>{},
+              );
+          
+          final lastTherapistRead = (lastTherapistMessage['is_read'] as num?)?.toInt() ?? 0;
+          
           threads.add({
             'patientId': patient.id,
             'patientName': patient.name,
@@ -62,6 +74,7 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
               (lastMessage['timestamp'] ?? DateTime.now().toIso8601String()).toString(),
             ),
             'messageCount': messages.length,
+            'lastTherapistMessageRead': lastTherapistRead == 1,
           });
         }
       }
@@ -145,6 +158,8 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
     required int unreadCount,
     required VoidCallback onTap,
   }) {
+    final lastTherapistRead = thread['lastTherapistMessageRead'] as bool? ?? false;
+    
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
@@ -205,25 +220,62 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
                               ),
                             ),
                           ),
-                          if (unreadCount > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryIndigo,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                unreadCount.toString(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                          // Read receipt indicator
+                          Row(
+                            children: [
+                              if (lastTherapistRead)
+                                Row(
+                                  children: [
+                                    Icon(Icons.check_circle,
+                                        size: 14,
+                                        color: AppTheme.safeGreen),
+                                    const SizedBox(width: 4),
+                                    Text('Read',
+                                        style: TextStyle(
+                                          color: AppTheme.safeGreen,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        )),
+                                  ],
+                                )
+                              else
+                                Row(
+                                  children: [
+                                    Icon(Icons.circle_outlined,
+                                        size: 14,
+                                        color: Colors.white.withOpacity(0.4)),
+                                    const SizedBox(width: 4),
+                                    Text('Sent',
+                                        style: TextStyle(
+                                          color: Colors.white.withOpacity(0.5),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        )),
+                                  ],
                                 ),
-                              ),
-                            ),
+                              if (unreadCount > 0) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primaryIndigo,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    unreadCount.toString(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),

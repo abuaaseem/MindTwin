@@ -6,6 +6,7 @@ import '../../models/treatment_plan.dart';
 import '../../models/patient.dart';
 import '../../services/database_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/backend_api_service.dart';
 
 class TreatmentPlanScreen extends StatefulWidget {
   final Patient patient;
@@ -18,6 +19,7 @@ class TreatmentPlanScreen extends StatefulWidget {
 
 class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
   final DatabaseService _dbService = DatabaseService();
+  final BackendApiService _backendApiService = BackendApiService();
   TreatmentPlan? _activePlan;
   List<TreatmentPlan> _allPlans = [];
   bool _isLoading = true;
@@ -242,6 +244,19 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => _confirmAndSendPlan(plan),
+              icon: const Icon(Icons.send),
+              label: const Text('Send Plan To Patient App'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.teal,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -375,6 +390,66 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
     }
   }
 
+  Future<void> _confirmAndSendPlan(TreatmentPlan plan) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Text('Send Treatment Plan To Patient?', style: TextStyle(color: Colors.white)),
+        content: Text(
+          'Send the active treatment plan to ${plan.patientName} now?\n\nDiagnosis: ${plan.primaryDiagnosis}',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep Local Only'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
+            child: const Text('Confirm & Send'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Treatment plan saved locally only.')),
+      );
+      return;
+    }
+
+    final synced = await _backendApiService.sendSharedTreatmentPlan({
+      'id': plan.id,
+      'patientExternalId': plan.patientId,
+      'patientName': plan.patientName,
+      'therapistExternalId': plan.therapistId,
+      'therapistName': plan.therapistName,
+      'primaryDiagnosis': plan.primaryDiagnosis,
+      'treatmentApproach': plan.treatmentApproach,
+      'sessionFrequency': plan.sessionFrequency,
+      'estimatedDurationWeeks': plan.estimatedDurationWeeks,
+      'goals': plan.goals.map((g) => g.toJson()).toList(),
+      'status': plan.status,
+      'notes': plan.progressSummary,
+    });
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          synced
+              ? 'Treatment plan sent to patient app.'
+              : 'Treatment plan saved locally. Sending failed.',
+        ),
+        backgroundColor: synced ? AppTheme.safeGreen : AppTheme.warningAmber,
+      ),
+    );
+  }
+
   void _showCreatePlanDialog() {
     showDialog(
       context: context,
@@ -383,7 +458,8 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
         therapistId: AuthService().currentUserId ?? '',
         onSave: (plan) async {
           await _dbService.insertTreatmentPlan(plan);
-          _loadPlans();
+          await _loadPlans();
+          await _confirmAndSendPlan(plan);
         },
       ),
     );

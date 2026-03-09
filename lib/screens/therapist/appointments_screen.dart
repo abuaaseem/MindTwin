@@ -433,11 +433,14 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   }
 
   void _showCreateAppointmentDialog() {
+    final currentUser = _authService.getCurrentUser();
+    final therapistName = (currentUser?['name'] ?? 'Therapist').toString();
     showDialog(
       context: context,
       builder: (context) => _AppointmentFormDialog(
         patients: _patients,
         therapistId: _authService.currentUserId ?? '',
+        therapistName: therapistName,
         onSave: (appointment) async {
           await _dbService.insertAppointment(appointment);
           _loadData();
@@ -513,11 +516,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 class _AppointmentFormDialog extends StatefulWidget {
   final List<Patient> patients;
   final String therapistId;
+  final String therapistName;
   final Function(Appointment) onSave;
 
   const _AppointmentFormDialog({
     required this.patients,
     required this.therapistId,
+    required this.therapistName,
     required this.onSave,
   });
 
@@ -534,6 +539,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   bool _isVirtual = false;
   final _notesController = TextEditingController();
   final _meetingLinkController = TextEditingController();
+  final BackendApiService _backendApiService = BackendApiService();
 
   @override
   Widget build(BuildContext context) {
@@ -742,7 +748,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          onPressed: _saveAppointment,
+          onPressed: () => _saveAppointment(),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.primaryIndigo,
           ),
@@ -778,7 +784,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
     );
   }
 
-  void _saveAppointment() {
+  Future<void> _saveAppointment() async {
     if (_selectedPatient == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a patient')),
@@ -799,7 +805,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       patientId: _selectedPatient!.id,
       patientName: _selectedPatient!.name,
       therapistId: widget.therapistId,
-      therapistName: 'Therapist', // TODO: Get from auth service
+      therapistName: widget.therapistName,
       scheduledAt: scheduledAt,
       durationMinutes: _durationMinutes,
       type: _selectedType,
@@ -814,8 +820,62 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
       createdAt: DateTime.now(),
     );
 
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Text('Send Appointment To Patient?', style: TextStyle(color: Colors.white)),
+        content: Text(
+          'Send this appointment to ${appointment.patientName} now?\n\n${DateFormat('EEE, MMM dd • h:mm a').format(appointment.scheduledAt)}',
+          style: const TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep Local Only'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryIndigo),
+            child: const Text('Confirm & Send'),
+          ),
+        ],
+      ),
+    );
+
     widget.onSave(appointment);
+    if (!mounted) return;
     Navigator.pop(context);
+
+    if (confirmed == true) {
+      final synced = await _backendApiService.bookSharedAppointment({
+        'id': appointment.id,
+        'patientExternalId': appointment.patientId,
+        'patientName': appointment.patientName,
+        'therapistExternalId': appointment.therapistId,
+        'therapistName': appointment.therapistName,
+        'scheduledAt': appointment.scheduledAt.toIso8601String(),
+        'durationMinutes': appointment.durationMinutes,
+        'type': appointment.type,
+        'notes': appointment.notes,
+        'isVirtual': appointment.isVirtual,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            synced
+                ? 'Appointment sent to patient app.'
+                : 'Appointment saved locally. Sending to patient failed.',
+          ),
+          backgroundColor: synced ? AppTheme.safeGreen : AppTheme.warningAmber,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Appointment saved locally only.')),
+      );
+    }
   }
 }
 

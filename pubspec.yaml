@@ -41,6 +41,7 @@ dependencies:
   crypto: ^3.0.3
   file_picker: ^10.3.10
   permission_handler: ^11.0.0
+  flutter_blue_plus: ^1.35.5
   http: ^1.1.0
   dart_jsonwebtoken: ^2.12.0
 

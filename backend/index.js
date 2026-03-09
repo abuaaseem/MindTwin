@@ -9,6 +9,8 @@ const therapistRoutes = require('./src/routes/therapists');
 const messageRoutes = require('./src/routes/messages');
 const alertRoutes = require('./src/routes/alerts');
 const syncRoutes = require('./src/routes/sync');
+const clinicalRoutes = require('./src/routes/clinical');
+const realtimeRoutes = require('./src/routes/realtime');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -41,6 +43,8 @@ app.use('/api/therapists', therapistRoutes);
 app.use('/api/messages', messageRoutes);
 app.use('/api/alerts', alertRoutes);
 app.use('/api/sync', syncRoutes);
+app.use('/api/clinical', clinicalRoutes);
+app.use('/api/realtime', realtimeRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {

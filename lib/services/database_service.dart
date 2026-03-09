@@ -685,6 +685,21 @@ class DatabaseService {
     await db.delete('patients');
   }
 
+  Future<void> deleteUserData(String userId) async {
+    final db = await database;
+    await db.delete('daily_logs', where: 'patientId = ?', whereArgs: [userId]);
+    await db.delete('voice_journals', where: 'patientId = ?', whereArgs: [userId]);
+    await db.delete('crisis_alerts', where: 'patientId = ?', whereArgs: [userId]);
+    await db.delete('interventions', where: 'patientId = ?', whereArgs: [userId]);
+    await db.delete(
+      'messages',
+      where: 'senderId = ? OR receiverId = ?',
+      whereArgs: [userId, userId],
+    );
+    await db.delete('privacy_settings', where: 'userId = ?', whereArgs: [userId]);
+    await db.delete('patients', where: 'id = ?', whereArgs: [userId]);
+  }
+
   Future<int> getPatientCount() async {
     final db = await database;
     final result = await db.rawQuery('SELECT COUNT(*) as count FROM patients');

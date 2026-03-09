@@ -92,7 +92,7 @@ class AdvancedClinicalAIService {
     required WearableSignalInput wearable,
   }) async {
     final explainability = _buildExplainability(log, wearable);
-    final riskScore100 = _aggregateRiskScore(explainability);
+    final riskScore100 = _aggregateRiskScore(log, wearable);
     final crisis = _classifyCrisis(riskScore100);
     final intervention = await _recommendIntervention(
       patientId: patientId,
@@ -153,11 +153,23 @@ class AdvancedClinicalAIService {
     return factors;
   }
 
-  double _aggregateRiskScore(List<ExplainabilityFactor> factors) {
-    // Weighted explainability list already normalizes contributions;
-    // map top factors to final risk with a calibrated baseline.
-    final topImpact = factors.take(3).fold<double>(0, (sum, f) => sum + f.contributionPercent);
-    return (35 + (topImpact * 0.65)).clamp(0, 100);
+  double _aggregateRiskScore(DailyLog log, WearableSignalInput wearable) {
+    final sleepRisk = ((1 - (wearable.sleepQuality / 10)).clamp(0.0, 1.0)) * 100;
+    final activityRisk = ((1 - (wearable.activityLevel / 10)).clamp(0.0, 1.0)) * 100;
+    final moodRisk = ((1 - (log.moodScore / 10)).clamp(0.0, 1.0)) * 100;
+    final anxietyRisk = ((log.anxietyLevel / 10).clamp(0.0, 1.0)) * 100;
+    final screenRisk = ((wearable.screenTimeHours / 10).clamp(0.0, 1.0)) * 100;
+    final hrRisk = ((wearable.heartRate - 60) / 60).clamp(0.0, 1.0) * 100;
+
+    final weightedScore =
+        sleepRisk * 0.22 +
+        activityRisk * 0.15 +
+        moodRisk * 0.22 +
+        anxietyRisk * 0.23 +
+        screenRisk * 0.08 +
+        hrRisk * 0.10;
+
+    return weightedScore.clamp(0, 100);
   }
 
   CrisisPrediction _classifyCrisis(double score) {

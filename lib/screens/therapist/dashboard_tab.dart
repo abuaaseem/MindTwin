@@ -263,6 +263,27 @@ class _DashboardTabState extends State<DashboardTab> {
                   ..._remoteEntries.map((entry) {
                     final score = ((entry['risk_score'] as num?) ?? 0).toDouble();
                     final state = (entry['risk_state'] ?? 'Unknown').toString();
+                    final mood = ((entry['mood_score'] as num?) ?? 0).toDouble();
+                    final sleep = ((entry['sleep_hours'] as num?) ?? 0).toDouble();
+                    final anxiety = ((entry['anxiety_level'] as num?) ?? 0).toDouble();
+                    final energy = ((entry['energy_level'] as num?) ?? 0).toDouble();
+                    final hr = ((entry['heart_rate'] as num?) ?? 0).toDouble();
+                    final activity = ((entry['activity_level'] as num?) ?? 0).toDouble();
+                    final screen = ((entry['screen_time_hours'] as num?) ?? 0).toDouble();
+                    final wellbeing = ((entry['wellbeing_score'] as num?) ?? 0).toDouble();
+                    final intervention = (entry['intervention_title'] ?? '').toString();
+                    final notes = (entry['notes'] ?? '').toString();
+                    final explainability = (entry['explainability'] is List)
+                      ? (entry['explainability'] as List)
+                        .whereType<Map>()
+                        .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+                        .cast<Map<String, dynamic>>()
+                        .toList()
+                      : const <Map<String, dynamic>>[];
+                    final topFactors = explainability
+                      .take(3)
+                      .map((f) => '${f['factor'] ?? 'factor'} ${((f['contributionPercent'] as num?) ?? 0).toStringAsFixed(0)}%')
+                      .join(', ');
                     final color = score >= 90
                         ? AppTheme.riskRed
                         : (score >= 70 ? AppTheme.warningAmber : AppTheme.safeGreen);
@@ -275,28 +296,61 @@ class _DashboardTabState extends State<DashboardTab> {
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: color.withOpacity(0.35)),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
                                   (entry['patient_name'] ?? 'Patient').toString(),
                                   style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Risk ${score.toStringAsFixed(0)} - $state',
-                                  style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.75)),
-                                ),
-                              ],
-                            ),
+                              ),
+                              Text(
+                                (entry['created_at'] ?? '').toString().split('T').first,
+                                style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.55)),
+                              ),
+                            ],
                           ),
+                          const SizedBox(height: 4),
                           Text(
-                            (entry['created_at'] ?? '').toString().split('T').first,
-                            style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.55)),
+                            'Risk ${score.toStringAsFixed(0)} - $state | Wellbeing ${wellbeing.toStringAsFixed(0)}%',
+                            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.82)),
                           ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Mood ${mood.toStringAsFixed(1)} | Sleep ${sleep.toStringAsFixed(1)}h | Anxiety ${anxiety.toStringAsFixed(1)} | Energy ${energy.toStringAsFixed(1)}',
+                            style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.7)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'HR ${hr.toStringAsFixed(0)} bpm | Activity ${activity.toStringAsFixed(1)} | Screen ${screen.toStringAsFixed(1)}h',
+                            style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.7)),
+                          ),
+                          if (intervention.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Intervention: $intervention',
+                              style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.78)),
+                            ),
+                          ],
+                          if (topFactors.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Factors: $topFactors',
+                              style: TextStyle(fontSize: 10, color: Colors.white.withOpacity(0.62)),
+                            ),
+                          ],
+                          if (notes.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Notes: $notes',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 10, color: Colors.white.withOpacity(0.6)),
+                            ),
+                          ],
                         ],
                       ),
                     );

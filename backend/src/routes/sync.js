@@ -226,6 +226,107 @@ router.get('/public/appointments', (req, res) => {
   }
 });
 
+router.post('/public/treatment-plans/send', (req, res) => {
+  try {
+    const database = db.getDB();
+    const {
+      clinicCode,
+      patientExternalId,
+      patientName,
+      therapistExternalId,
+      therapistName,
+      primaryDiagnosis,
+      treatmentApproach,
+      sessionFrequency,
+      estimatedDurationWeeks,
+      goals,
+      notes,
+      status,
+    } = req.body;
+
+    if (!clinicCode || !patientExternalId || !primaryDiagnosis) {
+      return res.status(400).json({
+        error: 'clinicCode, patientExternalId, and primaryDiagnosis are required',
+      });
+    }
+
+    const id = uuidv4();
+    const stmt = database.prepare(`
+      INSERT INTO shared_treatment_plans (
+        id, clinic_code, patient_external_id, patient_name,
+        therapist_external_id, therapist_name,
+        primary_diagnosis, treatment_approach, session_frequency,
+        estimated_duration_weeks, goals_json, status, notes
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    stmt.run(
+      id,
+      clinicCode,
+      patientExternalId,
+      patientName || 'Patient',
+      therapistExternalId || 'therapist_main',
+      therapistName || 'Therapist',
+      primaryDiagnosis,
+      treatmentApproach || null,
+      sessionFrequency || null,
+      estimatedDurationWeeks || null,
+      JSON.stringify(Array.isArray(goals) ? goals : []),
+      status || 'active',
+      notes || null
+    );
+
+    res.status(201).json({ success: true, id, message: 'Treatment plan sent' });
+  } catch (error) {
+    console.error('Send treatment plan error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/public/treatment-plans', (req, res) => {
+  try {
+    const database = db.getDB();
+    const clinicCode = req.query.clinicCode;
+    const patientExternalId = req.query.patientExternalId;
+
+    if (!clinicCode) {
+      return res.status(400).json({ error: 'clinicCode query parameter is required' });
+    }
+
+    let rows = [];
+    if (patientExternalId) {
+      rows = database.prepare(`
+        SELECT * FROM shared_treatment_plans
+        WHERE clinic_code = ? AND patient_external_id = ?
+        ORDER BY created_at DESC
+      `).all(clinicCode, patientExternalId);
+    } else {
+      rows = database.prepare(`
+        SELECT * FROM shared_treatment_plans
+        WHERE clinic_code = ?
+        ORDER BY created_at DESC
+      `).all(clinicCode);
+    }
+
+    res.json({
+      success: true,
+      plans: rows.map((row) => ({
+        ...row,
+        goals: (() => {
+          try {
+            return JSON.parse(row.goals_json || '[]');
+          } catch (_) {
+            return [];
+          }
+        })(),
+      })),
+    });
+  } catch (error) {
+    console.error('Fetch treatment plans error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.post('/public/chat/send', (req, res) => {
   try {
     const database = db.getDB();
@@ -473,6 +574,126 @@ router.get('/pull', authMiddleware, (req, res) => {
       pulledAt: new Date().toISOString()
     });
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark appointment as seen by patient
+router.post('/public/appointments/mark-seen', (req, res) => {
+  try {
+    const database = db.getDB();
+    const { clinicCode, appointmentId } = req.body;
+
+    if (!clinicCode || !appointmentId) {
+      return res.status(400).json({ error: 'clinicCode and appointmentId are required' });
+    }
+
+    const now = new Date().toISOString();
+    database.prepare(`
+      UPDATE shared_appointments
+      SET patient_seen = 1, seen_at = ?
+      WHERE clinic_code = ? AND id = ?
+    `).run(now, clinicCode, appointmentId);
+
+    res.json({ success: true, message: 'Appointment marked as seen' });
+  } catch (error) {
+    console.error('Mark appointment seen error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark appointment as accepted by patient
+router.post('/public/appointments/mark-accepted', (req, res) => {
+  try {
+    const database = db.getDB();
+    const { clinicCode, appointmentId } = req.body;
+
+    if (!clinicCode || !appointmentId) {
+      return res.status(400).json({ error: 'clinicCode and appointmentId are required' });
+    }
+
+    const now = new Date().toISOString();
+    database.prepare(`
+      UPDATE shared_appointments
+      SET patient_accepted = 1, accepted_at = ?
+      WHERE clinic_code = ? AND id = ?
+    `).run(now, clinicCode, appointmentId);
+
+    res.json({ success: true, message: 'Appointment accepted' });
+  } catch (error) {
+    console.error('Mark appointment accepted error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark treatment plan as seen by patient
+router.post('/public/treatment-plans/mark-seen', (req, res) => {
+  try {
+    const database = db.getDB();
+    const { clinicCode, planId } = req.body;
+
+    if (!clinicCode || !planId) {
+      return res.status(400).json({ error: 'clinicCode and planId are required' });
+    }
+
+    const now = new Date().toISOString();
+    database.prepare(`
+      UPDATE shared_treatment_plans
+      SET patient_seen = 1, seen_at = ?
+      WHERE clinic_code = ? AND id = ?
+    `).run(now, clinicCode, planId);
+
+    res.json({ success: true, message: 'Treatment plan marked as seen' });
+  } catch (error) {
+    console.error('Mark treatment plan seen error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark treatment plan as accepted by patient
+router.post('/public/treatment-plans/mark-accepted', (req, res) => {
+  try {
+    const database = db.getDB();
+    const { clinicCode, planId } = req.body;
+
+    if (!clinicCode || !planId) {
+      return res.status(400).json({ error: 'clinicCode and planId are required' });
+    }
+
+    const now = new Date().toISOString();
+    database.prepare(`
+      UPDATE shared_treatment_plans
+      SET patient_accepted = 1, accepted_at = ?
+      WHERE clinic_code = ? AND id = ?
+    `).run(now, clinicCode, planId);
+
+    res.json({ success: true, message: 'Treatment plan accepted' });
+  } catch (error) {
+    console.error('Mark treatment plan accepted error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Mark message as read by patient
+router.post('/public/messages/mark-read', (req, res) => {
+  try {
+    const database = db.getDB();
+    const { clinicCode, messageId } = req.body;
+
+    if (!clinicCode || !messageId) {
+      return res.status(400).json({ error: 'clinicCode and messageId are required' });
+    }
+
+    const now = new Date().toISOString();
+    database.prepare(`
+      UPDATE shared_messages
+      SET is_read = 1, read_at = ?
+      WHERE clinic_code = ? AND id = ?
+    `).run(now, clinicCode, messageId);
+
+    res.json({ success: true, message: 'Message marked as read' });
+  } catch (error) {
+    console.error('Mark message read error:', error);
     res.status(500).json({ error: error.message });
   }
 });

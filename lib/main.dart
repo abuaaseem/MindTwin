@@ -103,10 +103,14 @@ class AppEntryScreen extends StatelessWidget {
       return const PatientHomeScreen();
     }
 
-    if (AppConfig.therapistAccessEnabled) {
+    if (authService.currentRole == 'therapist') {
+      if (!AppConfig.therapistAccessEnabled) {
+        return const PatientAuthScreen();
+      }
       return const TherapistDashboardScreen();
     }
 
+    // Fallback: No valid role found, return to auth
     return AppConfig.patientAccessEnabled
         ? const PatientAuthScreen()
         : const TherapistAuthScreen();

@@ -8,8 +8,14 @@ import 'simulator_tab.dart';
 import 'federated_tab.dart';
 import 'patient_management_screen.dart';
 import 'message_inbox_screen.dart';
+import 'delivery_timeline_screen.dart';
+import 'treatment_response_dashboard.dart';
+import 'clinical_alerts_dashboard.dart';
+import 'engagement_monitoring_dashboard.dart';
 import 'appointments_screen.dart';
-import '../chat/chat_screen.dart';
+import 'real_time_alerts_center_screen.dart';
+import 'treatment_report_screen.dart';
+import 'engagement_reminder_stats_screen.dart';
 
 class TherapistDashboardScreen extends StatefulWidget {
   const TherapistDashboardScreen({Key? key}) : super(key: key);
@@ -60,6 +66,46 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
         title: const Text('Therapist Dashboard'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.trending_up),
+            tooltip: 'Treatment Response Dashboard',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const TreatmentResponseDashboard(),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.warning_rounded),
+            tooltip: 'Clinical Alerts',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ClinicalAlertsDashboard(),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.people_outline),
+            tooltip: 'Engagement Monitoring',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const EngagementMonitoringDashboard(),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.timeline),
+            tooltip: 'Delivery Timeline',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const DeliveryTimelineScreen(),
+              ),
+            ),
+          ),
+          IconButton(
             icon: const Icon(Icons.mail),
             tooltip: 'Message Inbox',
             onPressed: () => Navigator.push(
@@ -76,6 +122,31 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
               context,
               MaterialPageRoute(
                 builder: (context) => const PatientManagementScreen(),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.notifications_active_rounded),
+            tooltip: 'Real-Time Alerts',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const RealTimeAlertsCenterScreen(),
+              ),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.description_rounded),
+            tooltip: 'Clinical Reports',
+            onPressed: () => _showPatientsForReports(),
+          ),
+          IconButton(
+            icon: const Icon(Icons.analytics_rounded),
+            tooltip: 'Reminder Analytics',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const EngagementReminderStatsScreen(),
               ),
             ),
           ),
@@ -166,28 +237,56 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
     }
   }
 
-  Future<void> _openChatWithPatient() async {
+  Future<void> _showPatientsForReports() async {
     final db = DatabaseService();
     final patients = await db.getAllPatients();
     if (!mounted) return;
 
     if (patients.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No patients found. Add a patient first.')),
+        const SnackBar(content: Text('No patients found.')),
       );
       return;
     }
 
-    final patient = patients.first;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ChatScreen(
-          otherUserId: patient.id,
-          otherUserName: patient.name,
-          isTherapist: true,
+    final selected = await showDialog<dynamic>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        title: const Text('Generate Report For'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: patients
+                .map(
+                  (patient) => ListTile(
+                    title: Text(patient.name),
+                    subtitle: Text('ID: ${patient.id}'),
+                    onTap: () => Navigator.pop(context, patient),
+                  ),
+                )
+                .toList(),
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
       ),
     );
+
+    if (selected != null && mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => TreatmentReportScreen(
+            patientId: selected.id,
+            patientName: selected.name,
+          ),
+        ),
+      );
+    }
   }
 }

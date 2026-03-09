@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/database_service.dart';
 import '../../models/patient.dart';
+import 'treatment_report_screen.dart';
 
 class PatientManagementScreen extends StatefulWidget {
   const PatientManagementScreen({Key? key}) : super(key: key);
@@ -199,6 +200,19 @@ class _PatientManagementScreenState extends State<PatientManagementScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => TreatmentReportScreen(
+                        patientId: patient.id,
+                        patientName: patient.name,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.description_rounded),
+                  label: const Text('Reports'),
+                ),
                 TextButton.icon(
                   onPressed: () => _editPatient(patient),
                   icon: const Icon(Icons.edit),

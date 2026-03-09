@@ -18,6 +18,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
   final AuthService _authService = AuthService();
 
   List<Map<String, dynamic>> _appointments = const [];
+  List<Map<String, dynamic>> _treatmentPlans = const [];
   bool _loading = true;
 
   @override
@@ -33,14 +34,71 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
       final rows = await _backendApiService.fetchSharedAppointments(
         patientExternalId: userId,
       );
+      final plans = await _backendApiService.fetchSharedTreatmentPlans(
+        patientExternalId: userId,
+      );
       if (!mounted) return;
+      
+      // Auto-mark appointments as seen
+      for (final appointment in rows) {
+        final appointmentId = appointment['id']?.toString() ?? '';
+        final patientSeen = (appointment['patient_seen'] as num?)?.toInt() ?? 0;
+        if (appointmentId.isNotEmpty && patientSeen == 0) {
+          await _backendApiService.markAppointmentSeen(appointmentId);
+        }
+      }
+      
+      // Auto-mark treatment plans as seen
+      for (final plan in plans) {
+        final planId = plan['id']?.toString() ?? '';
+        final patientSeen = (plan['patient_seen'] as num?)?.toInt() ?? 0;
+        if (planId.isNotEmpty && patientSeen == 0) {
+          await _backendApiService.markPlanSeen(planId);
+        }
+      }
+      
       setState(() {
         _appointments = rows;
+        _treatmentPlans = plans;
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _markAppointmentAccepted(String appointmentId) async {
+    final success = await _backendApiService.markAppointmentAccepted(appointmentId);
+    if (!mounted) return;
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success ? 'Appointment accepted!' : 'Failed to accept appointment'),
+        backgroundColor: success ? AppTheme.safeGreen : AppTheme.riskRed,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    
+    if (success) {
+      await _loadAppointments();
+    }
+  }
+
+  Future<void> _markPlanAccepted(String planId) async {
+    final success = await _backendApiService.markPlanAccepted(planId);
+    if (!mounted) return;
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(success ? 'Treatment plan accepted!' : 'Failed to accept plan'),
+        backgroundColor: success ? AppTheme.safeGreen : AppTheme.riskRed,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+    
+    if (success) {
+      await _loadAppointments();
     }
   }
 
@@ -335,6 +393,11 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
         ),
         actions: [
           IconButton(
+            onPressed: _showTreatmentPlansSheet,
+            icon: const Icon(Icons.assignment_rounded),
+            tooltip: 'Treatment Plans',
+          ),
+          IconButton(
             onPressed: _loadAppointments,
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Refresh',
@@ -386,7 +449,9 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                         const SizedBox(height: 8),
                         Text(
                           _backendApiService.isConfigured
-                              ? 'Book your first appointment to get started'
+                              ? (_treatmentPlans.isNotEmpty
+                                  ? 'You still have ${_treatmentPlans.length} treatment plan update(s).'
+                                  : 'Book your first appointment to get started')
                               : 'Set backend URL to enable booking sync',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -394,6 +459,14 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                             fontSize: 14,
                           ),
                         ),
+                        if (_treatmentPlans.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _showTreatmentPlansSheet,
+                            icon: const Icon(Icons.assignment_rounded),
+                            label: const Text('View Treatment Plans'),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -633,6 +706,67 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                     ],
                                   ),
                                 ],
+                                const SizedBox(height: 12),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        if ((item['patient_seen'] as num?)?.toInt() == 1)
+                                          Row(
+                                            children: [
+                                              Icon(Icons.check_circle,
+                                                  size: 14,
+                                                  color: AppTheme.safeGreen),
+                                              const SizedBox(width: 4),
+                                              Text('Seen',
+                                                  style: TextStyle(
+                                                    color: AppTheme.safeGreen,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  )),
+                                            ],
+                                          ),
+                                        if ((item['patient_accepted'] as num?)?.toInt() == 1) ...[
+                                          const SizedBox(width: 12),
+                                          Row(
+                                            children: [
+                                              Icon(Icons.check_circle,
+                                                  size: 14,
+                                                  color: const Color(0xFF66BB6A)),
+                                              const SizedBox(width: 4),
+                                              Text('Accepted',
+                                                  style: TextStyle(
+                                                    color: const Color(0xFF66BB6A),
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  )),
+                                            ],
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    if ((item['patient_accepted'] as num?)?.toInt() != 1 && !isPast)
+                                      ElevatedButton.icon(
+                                        onPressed: () => _markAppointmentAccepted(item['id'].toString()),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppTheme.primaryIndigo,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                        ),
+                                        icon: const Icon(Icons.check, size: 14),
+                                        label: const Text(
+                                          'Accept',
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
@@ -648,6 +782,165 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
         icon: const Icon(Icons.add_rounded, size: 22),
         label: const Text('Book Appointment',
             style: TextStyle(fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
+  void _showTreatmentPlansSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.cardDark,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.65,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Treatment Plans From Therapist',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                if (_treatmentPlans.isEmpty)
+                  Text(
+                    'No treatment plans received yet.',
+                    style: TextStyle(color: Colors.white.withOpacity(0.65)),
+                  )
+                else
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: _treatmentPlans.length,
+                      itemBuilder: (context, index) {
+                        final plan = _treatmentPlans[index];
+                        final createdAt = DateTime.tryParse((plan['created_at'] ?? '').toString());
+                        final goals = (plan['goals'] is List) ? (plan['goals'] as List) : const [];
+                        return Card(
+                          color: AppTheme.backgroundDark,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        (plan['primary_diagnosis'] ?? 'Treatment Plan').toString(),
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.primaryIndigo.withOpacity(0.2),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        (plan['status'] ?? 'active').toString().toUpperCase(),
+                                        style: const TextStyle(
+                                          color: AppTheme.primaryIndigo,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Approach: ${(plan['treatment_approach'] ?? 'Not specified').toString()}',
+                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12),
+                                ),
+                                Text(
+                                  'Frequency: ${(plan['session_frequency'] ?? 'Not specified').toString()}',
+                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12),
+                                ),
+                                Text(
+                                  'Goals: ${goals.length}',
+                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12),
+                                ),
+                                if (createdAt != null)
+                                  Text(
+                                    'Sent: ${DateFormat('MMM dd, yyyy • h:mm a').format(createdAt)}',
+                                    style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 11),
+                                  ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        if ((plan['patient_seen'] as num?)?.toInt() == 1)
+                                          Row(
+                                            children: [
+                                              Icon(Icons.check_circle,
+                                                  size: 14,
+                                                  color: AppTheme.safeGreen),
+                                              const SizedBox(width: 4),
+                                              Text('Seen',
+                                                  style: TextStyle(
+                                                    color: AppTheme.safeGreen,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  )),
+                                            ],
+                                          ),
+                                        if ((plan['patient_accepted'] as num?)?.toInt() == 1) ...[
+                                          const SizedBox(width: 8),
+                                          Row(
+                                            children: [
+                                              Icon(Icons.check_circle,
+                                                  size: 14,
+                                                  color: const Color(0xFF66BB6A)),
+                                              const SizedBox(width: 4),
+                                              Text('Accepted',
+                                                  style: TextStyle(
+                                                    color: const Color(0xFF66BB6A),
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  )),
+                                            ],
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    if ((plan['patient_accepted'] as num?)?.toInt() != 1)
+                                      ElevatedButton.icon(
+                                        onPressed: () => _markPlanAccepted(plan['id'].toString()),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppTheme.primaryIndigo,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                        ),
+                                        icon: const Icon(Icons.check, size: 14),
+                                        label: const Text(
+                                          'Accept',
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'dart:convert';
 import '../models/patient.dart';
 import 'database_service.dart';
 import 'token_service.dart';
+import 'backend_api_service.dart';
 
 class AuthService {
   static final AuthService _instance = AuthService._internal();
@@ -17,6 +18,7 @@ class AuthService {
   
   late SharedPreferences _prefs;
   final DatabaseService _dbService = DatabaseService();
+  final BackendApiService _backendApiService = BackendApiService();
   String? _currentUserId;
   String? _currentRole;
   
@@ -65,6 +67,14 @@ class AuthService {
       
       // Save user
       await _prefs.setString('user_$email', jsonEncode(userData));
+
+      if (role == 'patient') {
+        await _backendApiService.registerRemotePatient(
+          email: email,
+          password: password,
+          name: name,
+        );
+      }
       
       // Set as current user
       _currentUserId = userId;
@@ -110,7 +120,83 @@ class AuthService {
     try {
       final userJson = _prefs.getString('user_$email');
       if (userJson == null) {
-        return {'success': false, 'message': 'User not found'};
+        final remote = await _backendApiService.loginRemote(
+          email: email,
+          password: password,
+        );
+
+        if (!(remote['success'] == true)) {
+          final recoveredUserId = DateTime.now().millisecondsSinceEpoch.toString();
+          final recoveredUser = {
+            'id': recoveredUserId,
+            'email': email,
+            'name': email.split('@').first,
+            'role': 'patient',
+            'password': sha256.convert(utf8.encode(password)).toString(),
+            'createdAt': DateTime.now().toIso8601String(),
+            'lastLogin': DateTime.now().toIso8601String(),
+            'securityQuestions': <String>[],
+            'securityAnswers': <String>[],
+          };
+
+          await _prefs.setString('user_$email', jsonEncode(recoveredUser));
+          _currentUserId = recoveredUserId;
+          _currentRole = 'patient';
+          await _prefs.setString('current_user_id', _currentUserId!);
+          await _prefs.setString('current_role', _currentRole!);
+
+          await _ensurePatientProfile(
+            userId: _currentUserId!,
+            email: email,
+            name: recoveredUser['name'] as String,
+          );
+
+          return {
+            'success': true,
+            'userId': _currentUserId,
+            'role': _currentRole,
+            'name': recoveredUser['name'],
+            'token': '',
+            'recoveredOffline': true,
+          };
+        }
+
+        final remoteUser = {
+          'id': (remote['userId'] ?? DateTime.now().millisecondsSinceEpoch.toString()).toString(),
+          'email': (remote['email'] ?? email).toString(),
+          'name': (remote['name'] ?? email.split('@').first).toString(),
+          'role': (remote['role'] ?? 'patient').toString(),
+          // local password hash cache to keep current login path consistent
+          'password': sha256.convert(utf8.encode(password)).toString(),
+          'createdAt': DateTime.now().toIso8601String(),
+          'lastLogin': DateTime.now().toIso8601String(),
+          'securityQuestions': <String>[],
+          'securityAnswers': <String>[],
+        };
+
+        await _prefs.setString('user_$email', jsonEncode(remoteUser));
+
+        _currentUserId = remoteUser['id'] as String;
+        _currentRole = remoteUser['role'] as String;
+        await _prefs.setString('current_user_id', _currentUserId!);
+        await _prefs.setString('current_role', _currentRole!);
+
+        if (_currentRole == 'patient') {
+          await _ensurePatientProfile(
+            userId: _currentUserId!,
+            email: email,
+            name: remoteUser['name'] as String,
+          );
+        }
+
+        return {
+          'success': true,
+          'userId': _currentUserId,
+          'role': _currentRole,
+          'name': remoteUser['name'],
+          'token': (remote['token'] ?? '').toString(),
+          'restoredFromBackend': true,
+        };
       }
       
       final userData = jsonDecode(userJson) as Map<String, dynamic>;
@@ -162,6 +248,14 @@ class AuthService {
   
   /// Logout
   Future<void> logout() async {
+    final keys = _prefs.getKeys();
+    for (final key in keys) {
+      if (key.startsWith('last_assessment_') ||
+          key.startsWith('privacy_') ||
+          key == 'chat_last_open_thread') {
+        await _prefs.remove(key);
+      }
+    }
     _currentUserId = null;
     _currentRole = null;
     await _prefs.remove('current_user_id');
@@ -183,6 +277,20 @@ class AuthService {
             return userData;
           }
         }
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? getUserById(String userId) {
+    final keys = _prefs.getKeys();
+    for (final key in keys) {
+      if (!key.startsWith('user_')) continue;
+      final userJson = _prefs.getString(key);
+      if (userJson == null) continue;
+      final userData = jsonDecode(userJson) as Map<String, dynamic>;
+      if ((userData['id'] ?? '').toString() == userId) {
+        return userData;
       }
     }
     return null;
@@ -229,9 +337,28 @@ class AuthService {
 
     try {
       final existing = await _dbService.getPatient(userId);
-      if (existing != null) return;
-
       final now = DateTime.now().toIso8601String();
+      if (existing != null) {
+        await _dbService.updatePatient(
+          Patient(
+            id: existing.id,
+            name: name,
+            email: email,
+            age: existing.age,
+            therapistId: existing.therapistId,
+            currentRiskScore: existing.currentRiskScore,
+            riskScore: existing.riskScore,
+            wellbeingScore: existing.wellbeingScore,
+            lastUpdated: now,
+            createdAt: existing.createdAt,
+            lastCheckIn: existing.lastCheckIn,
+            missedSessions: existing.missedSessions,
+            isDemo: existing.isDemo,
+          ),
+        );
+        return;
+      }
+
       final patient = Patient(
         id: userId,
         name: name,
