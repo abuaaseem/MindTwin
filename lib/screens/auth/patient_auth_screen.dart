@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
@@ -27,6 +28,55 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
   final answer2Controller = TextEditingController();
   bool isLoading = false;
   String? errorMessage;
+
+  // Therapist selection
+  List<Map<String, dynamic>> _therapists = [];
+  String? _selectedTherapistId;
+  String? _selectedTherapistName;
+  bool _loadingTherapists = false;
+  String? _therapistLoadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchTherapists();
+  }
+
+  Future<void> _fetchTherapists() async {
+    if (mounted) setState(() {
+      _loadingTherapists = true;
+      _therapistLoadError = null;
+    });
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .where('role', isEqualTo: 'therapist')
+          .get();
+      debugPrint('[PatientAuth] Fetched ${snapshot.docs.length} therapists from Firestore');
+      final list = snapshot.docs
+          .map((doc) => {
+                'id': doc.id,
+                'name': (doc.data()['name'] as String?)?.isNotEmpty == true
+                    ? doc.data()['name'] as String
+                    : 'Unnamed Therapist',
+              })
+          .toList();
+      if (mounted) {
+        setState(() {
+          _therapists = list;
+          _loadingTherapists = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('[PatientAuth] Failed to fetch therapists: $e');
+      if (mounted) {
+        setState(() {
+          _loadingTherapists = false;
+          _therapistLoadError = 'Could not load therapists: $e';
+        });
+      }
+    }
+  }
 
   Future<void> _handleAuth() async {
     setState(() {
@@ -79,6 +129,14 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
           return;
         }
 
+        if (_selectedTherapistId == null) {
+          setState(() {
+            errorMessage = 'Please select your therapist';
+            isLoading = false;
+          });
+          return;
+        }
+
         final result = await authService.signup(
           email: emailController.text.trim(),
           password: passwordController.text,
@@ -92,6 +150,8 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
             answer1Controller.text.trim(),
             answer2Controller.text.trim(),
           ],
+          therapistId: _selectedTherapistId,
+          assignedTherapist: _selectedTherapistName,
         );
 
         if (result['success'] && mounted) {
@@ -376,6 +436,177 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                           hint: 'Your answer',
                           icon: Icons.check_circle_outline,
                         ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+
+                  // Therapist Selection (signup only)
+                  if (!isLogin)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '👨‍⚕️ Select Your Therapist',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Choose the therapist who will support your journey',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.5),
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (_loadingTherapists)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        else if (_therapistLoadError != null)
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.red.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(Icons.error_outline,
+                                        color: Colors.redAccent, size: 16),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _therapistLoadError!,
+                                        style: const TextStyle(
+                                            color: Colors.redAccent, fontSize: 12),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                TextButton.icon(
+                                  onPressed: _fetchTherapists,
+                                  icon: const Icon(Icons.refresh, size: 14),
+                                  label: const Text('Retry', style: TextStyle(fontSize: 12)),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.white70,
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else if (_therapists.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.1)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'No therapists found in the system.',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.6),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Ask your clinic to register therapist accounts first, then retry.',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.4),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextButton.icon(
+                                  onPressed: _fetchTherapists,
+                                  icon: const Icon(Icons.refresh, size: 14),
+                                  label: const Text('Retry', style: TextStyle(fontSize: 12)),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Colors.white70,
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        else
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                  color: _selectedTherapistId != null
+                                      ? AppTheme.primaryIndigo.withValues(alpha: 0.6)
+                                      : Colors.white.withValues(alpha: 0.1)),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 4),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                isExpanded: true,
+                                value: _selectedTherapistId,
+                                hint: Text(
+                                  'Select a therapist',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.4),
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                dropdownColor: AppTheme.backgroundDark,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 14),
+                                icon: const Icon(Icons.keyboard_arrow_down,
+                                    color: Colors.white54),
+                                items: _therapists.map((t) {
+                                  return DropdownMenuItem<String>(
+                                    value: t['id'] as String,
+                                    child: Text(t['name'] as String),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setState(() {
+                                    _selectedTherapistId = value;
+                                    _selectedTherapistName = _therapists
+                                        .firstWhere((t) => t['id'] == value)['name']
+                                        as String?;
+                                  });
+                                },
+                              ),
+                            ),
+                          ),
+                        if (_selectedTherapistName != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(Icons.check_circle,
+                                  color: Colors.greenAccent, size: 14),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Selected: $_selectedTherapistName',
+                                style: const TextStyle(
+                                    color: Colors.greenAccent, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 24),
                       ],
                     ),

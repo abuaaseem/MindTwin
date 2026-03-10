@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 import '../../core/theme/app_theme.dart';
@@ -21,6 +23,7 @@ class _DashboardTabState extends State<DashboardTab> {
   late final MLAnalysisService _mlService;
   late final AdvancedClinicalAIService _advancedService;
   late final BackendApiService _backendApiService;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   late Timer _updateTimer;
   
   int _totalPatients = 0;
@@ -34,6 +37,9 @@ class _DashboardTabState extends State<DashboardTab> {
   List<CrisisAlert> _recentAlerts = [];
   Map<String, dynamic> _patientAnalysis = {};
   final Set<String> _seenPendingAlertIds = <String>{};
+  String? _firestoreError;
+  StreamSubscription<QuerySnapshot>? _patientStreamSub;
+  StreamSubscription<QuerySnapshot>? _logsStreamSub;
 
   @override
   void initState() {
@@ -42,22 +48,110 @@ class _DashboardTabState extends State<DashboardTab> {
     _mlService = MLAnalysisService();
     _advancedService = AdvancedClinicalAIService();
     _backendApiService = BackendApiService();
+    _setupFirestoreStreams();
     _loadMetrics();
     _startRealtimeUpdates();
   }
 
+  void _setupFirestoreStreams() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      debugPrint('[DashboardTab] _setupFirestoreStreams: no current user');
+      return;
+    }
+    debugPrint('[DashboardTab] Setting up Firestore streams for uid=$uid');
+
+    // Stream 1: real-time patient count
+    _patientStreamSub = _firestore
+        .collection('users')
+        .where('role', isEqualTo: 'patient')
+        .where('therapistId', isEqualTo: uid)
+        .snapshots()
+        .listen((snap) {
+      if (!mounted) return;
+      debugPrint('[DashboardTab] Patient stream: ${snap.docs.length} patients');
+      setState(() {
+        _totalPatients = snap.docs.length;
+        _firestoreError = null;
+      });
+    }, onError: (e) {
+      debugPrint('[DashboardTab] Patient stream error: $e');
+      if (mounted) setState(() => _firestoreError = e.toString());
+    });
+
+    // Stream 2: real-time daily logs → risk counters + check-in cards
+    _logsStreamSub = _firestore
+        .collection('daily_logs')
+        .where('therapistId', isEqualTo: uid)
+        .snapshots()
+        .listen((snap) {
+      if (!mounted) return;
+      int highRisk = 0, emergency = 0, monitor = 0;
+      final entries = <Map<String, dynamic>>[];
+      final sortedDocs = snap.docs.map((d) => d.data()).toList()
+        ..sort((a, b) {
+          final ta = a['timestamp'];
+          final tb = b['timestamp'];
+          if (ta is Timestamp && tb is Timestamp) return tb.compareTo(ta);
+          return 0;
+        });
+      for (final log in sortedDocs) {
+        final wellbeing = (log['wellbeingScore'] as num?)?.toDouble() ?? 50.0;
+        final riskScore = 100.0 - wellbeing;
+        if (riskScore >= 80) {
+          emergency++;
+        } else if (riskScore >= 50) {
+          highRisk++;
+        } else if (riskScore >= 30) {
+          monitor++;
+        }
+        if (entries.length < 8) {
+          entries.add({
+            'risk_score': riskScore,
+            'risk_state': riskScore >= 80
+                ? 'Emergency'
+                : (riskScore >= 50 ? 'High Risk' : 'Stable'),
+            'mood_score': log['moodScore'] ?? 0,
+            'sleep_hours': log['sleepHours'] ?? 0,
+            'anxiety_level': 5,
+            'energy_level': log['energyLevel'] ?? 0,
+            'heart_rate': 0,
+            'activity_level': 0,
+            'screen_time_hours': 0,
+            'wellbeing_score': wellbeing,
+            'intervention_title': '',
+            'notes': log['patientId'] ?? '',
+            'explainability': const [],
+          });
+        }
+      }
+      setState(() {
+        _highRiskCount = highRisk;
+        _emergencyCount = emergency;
+        _monitorCount = monitor;
+        _remoteEntries = entries;
+      });
+    }, onError: (e) {
+      debugPrint('[DashboardTab] Logs stream error: $e');
+    });
+  }
+
   Future<void> _loadMetrics() async {
     try {
-      final patients = await _dbService.getPatientCount();
+      // Streams already handle _totalPatients, _highRiskCount, _emergencyCount,
+      // _monitorCount, _remoteEntries in real-time.
+      // This periodic job handles local DB + backend API supplemental data.
       final highRisk = await _dbService.getHighRiskPatients();
       final sosAlerts = await _dbService.getAllCrisisAlerts();
-      final interventionSuccessRate = await _advancedService.computeInterventionSuccessRate();
-      final wearableRiskSignals = await _advancedService.summarizeWearableRiskSignals();
-      final remote = await _backendApiService.fetchSharedTherapistDashboard(limit: 100);
+      final interventionSuccessRate =
+          await _advancedService.computeInterventionSuccessRate();
+      final wearableRiskSignals =
+          await _advancedService.summarizeWearableRiskSignals();
+      final remote =
+          await _backendApiService.fetchSharedTherapistDashboard(limit: 100);
 
-      final pendingAlerts = sosAlerts.where((e) => e.status == 'pending').toList();
-      final emergencyAlerts = pendingAlerts.where((a) => a.severity.toLowerCase() == 'critical').length;
-      final monitorAlerts = pendingAlerts.where((a) => a.severity.toLowerCase() != 'critical').length;
+      final pendingAlerts =
+          sosAlerts.where((e) => e.status == 'pending').toList();
       for (final alert in pendingAlerts) {
         if (!_seenPendingAlertIds.contains(alert.id)) {
           _seenPendingAlertIds.add(alert.id);
@@ -68,7 +162,6 @@ class _DashboardTabState extends State<DashboardTab> {
         }
       }
 
-      // Load ML analysis for high-risk patients
       final analysisMap = <String, dynamic>{};
       for (final patient in highRisk) {
         try {
@@ -78,7 +171,7 @@ class _DashboardTabState extends State<DashboardTab> {
           debugPrint('Error analyzing patient ${patient.id}: $e');
         }
       }
-      
+
       if (mounted) {
         final remoteSummary = (remote['summary'] is Map<String, dynamic>)
             ? remote['summary'] as Map<String, dynamic>
@@ -91,19 +184,24 @@ class _DashboardTabState extends State<DashboardTab> {
                 .toList()
             : <Map<String, dynamic>>[];
 
-        final remoteHigh = (remoteSummary['highRiskCount'] as num?)?.toInt() ?? 0;
-        final remoteEmergency = (remoteSummary['emergencyCount'] as num?)?.toInt() ?? 0;
-        final remoteMonitor = (remoteSummary['monitorCount'] as num?)?.toInt() ?? 0;
-        final remotePatients = (remoteSummary['totalPatients'] as num?)?.toInt() ?? 0;
-
         setState(() {
-          _totalPatients = remotePatients > 0 ? remotePatients : patients;
-          _highRiskCount = remoteHigh > 0 ? remoteHigh : highRisk.length;
-          _monitorCount = remoteMonitor > 0 ? remoteMonitor : monitorAlerts;
-          _emergencyCount = remoteEmergency > 0 ? remoteEmergency : emergencyAlerts;
+          // Use stream-provided counts as-is; only fill in from backend
+          // if the Firestore streams haven't delivered data yet.
+          if (_totalPatients == 0) {
+            _totalPatients =
+                (remoteSummary['totalPatients'] as num?)?.toInt() ??
+                    highRisk.length;
+          }
+          if (_highRiskCount == 0) {
+            _highRiskCount =
+                (remoteSummary['highRiskCount'] as num?)?.toInt() ??
+                    highRisk.length;
+          }
+          if (_remoteEntries.isEmpty && remoteEntries.isNotEmpty) {
+            _remoteEntries = remoteEntries.take(8).toList();
+          }
           _interventionSuccessRate = interventionSuccessRate;
           _wearableRiskSignals = wearableRiskSignals;
-          _remoteEntries = remoteEntries.take(8).toList();
           _remoteSyncEnabled = _backendApiService.isConfigured;
           _recentAlerts = pendingAlerts.take(5).toList();
           _patientAnalysis = analysisMap;
@@ -115,7 +213,8 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 
   void _startRealtimeUpdates() {
-    _updateTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    // Use 30s instead of 3s to avoid hammering Firestore on every tick.
+    _updateTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       _loadMetrics();
     });
   }
@@ -127,6 +226,35 @@ class _DashboardTabState extends State<DashboardTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Firestore error banner
+          if (_firestoreError != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade800,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber_rounded,
+                      color: Colors.white, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Firestore sync error: $_firestoreError',
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white, size: 16),
+                    onPressed: () => setState(() => _firestoreError = null),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
           // Header
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -776,6 +904,8 @@ class _DashboardTabState extends State<DashboardTab> {
   @override
   void dispose() {
     _updateTimer.cancel();
+    _patientStreamSub?.cancel();
+    _logsStreamSub?.cancel();
     super.dispose();
   }
 }

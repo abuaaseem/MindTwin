@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
@@ -1566,6 +1567,32 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
         } catch (advancedSaveError) {
           print('Advanced save failed: $advancedSaveError');
         }
+      }
+
+      // Save to Firestore daily_logs collection so therapist can see real-time data
+      try {
+        final currentUser = _authService.getCurrentUser();
+        final therapistId = currentUser?['therapistId'] as String?;
+        // If therapistId not cached, fetch from Firestore
+        String? resolvedTherapistId = therapistId;
+        if (resolvedTherapistId == null) {
+          final userDoc = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(userId)
+              .get();
+          resolvedTherapistId = userDoc.data()?['therapistId'] as String?;
+        }
+        await FirebaseFirestore.instance.collection('daily_logs').add({
+          'patientId': userId,
+          'therapistId': resolvedTherapistId ?? '',
+          'moodScore': _moodScore,
+          'sleepHours': _sleepHours,
+          'energyLevel': _energyLevel,
+          'timestamp': FieldValue.serverTimestamp(),
+          'wellbeingScore': _wellbeingScore,
+        });
+      } catch (firestoreError) {
+        debugPrint('Firestore daily_logs save failed: $firestoreError');
       }
 
       await _backendApiService.addDailyLog(userId, {

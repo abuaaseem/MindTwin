@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../models/patient.dart';
@@ -62,6 +62,8 @@ class AuthService {
       'role': data['role'] ?? '',
       'createdAt': _timestampToString(data['createdAt']),
       'lastLogin': _timestampToString(data['lastLogin']),
+      if (data['therapistId'] != null) 'therapistId': data['therapistId'],
+      if (data['assignedTherapist'] != null) 'assignedTherapist': data['assignedTherapist'],
     };
   }
 
@@ -84,6 +86,8 @@ class AuthService {
     required String role, // 'patient' or 'therapist'
     List<String>? securityQuestions,
     List<String>? securityAnswers,
+    String? therapistId,
+    String? assignedTherapist,
   }) async {
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
@@ -101,7 +105,7 @@ class AuthService {
           [];
 
       // Save extra user data to Firestore
-      await _firestore.collection('users').doc(uid).set({
+      final userDoc = {
         'name': name,
         'email': email,
         'role': role,
@@ -109,7 +113,12 @@ class AuthService {
         'lastLogin': FieldValue.serverTimestamp(),
         'securityQuestions': securityQuestions ?? [],
         'securityAnswers': hashedAnswers,
-      });
+        if (therapistId != null) 'therapistId': therapistId,
+        if (assignedTherapist != null) 'assignedTherapist': assignedTherapist,
+      };
+      debugPrint('[AuthService] Writing user doc for uid=$uid role=$role therapistId=$therapistId');
+      await _firestore.collection('users').doc(uid).set(userDoc);
+      debugPrint('[AuthService] Firestore write succeeded for uid=$uid');
 
       _currentRole = role;
       _cachedUserData = {
@@ -119,6 +128,8 @@ class AuthService {
         'role': role,
         'createdAt': now,
         'lastLogin': now,
+        if (therapistId != null) 'therapistId': therapistId,
+        if (assignedTherapist != null) 'assignedTherapist': assignedTherapist,
       };
       _userCache[uid] = _cachedUserData!;
       await _cacheLocally(uid, _cachedUserData!);
