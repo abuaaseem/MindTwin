@@ -39,7 +39,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
   double _sleepHours = 7.0;
   double _anxietyLevel = 5.0;
   double _energyLevel = 5.0;
-  double _heartRate = 0.0;
+  double _heartRate = 50.0;
   double _activityLevel = 0.0;
   double _screenTimeHours = 0.0;
   int _footSteps = 0;
