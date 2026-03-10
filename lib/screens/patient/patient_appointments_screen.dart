@@ -124,7 +124,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4FC3F7).withOpacity(0.2),
+                  color: const Color(0xFF4FC3F7).withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.event_note,
@@ -143,7 +143,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                 Text(
                   'Select Date & Time',
                   style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
+                      color: Colors.white.withValues(alpha: 0.7),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.5),
@@ -151,10 +151,10 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                 const SizedBox(height: 10),
                 Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4FC3F7).withOpacity(0.1),
+                    color: const Color(0xFF4FC3F7).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                        color: const Color(0xFF4FC3F7).withOpacity(0.3)),
+                        color: const Color(0xFF4FC3F7).withValues(alpha: 0.3)),
                   ),
                   child: TextButton.icon(
                     onPressed: () async {
@@ -201,7 +201,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                 Text(
                   'Session Duration',
                   style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
+                      color: Colors.white.withValues(alpha: 0.7),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.5),
@@ -213,7 +213,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                   decoration: BoxDecoration(
                     color: AppTheme.backgroundDark,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white.withOpacity(0.2)),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                   ),
                   child: DropdownButtonFormField<int>(
                     value: duration,
@@ -240,13 +240,13 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                 Container(
                   decoration: BoxDecoration(
                     color: isVirtual
-                        ? const Color(0xFF7E57C2).withOpacity(0.15)
-                        : Colors.white.withOpacity(0.05),
+                        ? const Color(0xFF7E57C2).withValues(alpha: 0.15)
+                        : Colors.white.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                         color: isVirtual
-                            ? const Color(0xFF7E57C2).withOpacity(0.5)
-                            : Colors.white.withOpacity(0.2)),
+                            ? const Color(0xFF7E57C2).withValues(alpha: 0.5)
+                            : Colors.white.withValues(alpha: 0.2)),
                   ),
                   child: SwitchListTile(
                     value: isVirtual,
@@ -256,7 +256,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                         Icon(Icons.videocam,
                             color: isVirtual
                                 ? const Color(0xFF7E57C2)
-                                : Colors.white.withOpacity(0.5),
+                                : Colors.white.withValues(alpha: 0.5),
                             size: 20),
                         const SizedBox(width: 8),
                         const Text('Virtual Session',
@@ -272,7 +272,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                 Text(
                   'Additional Notes',
                   style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
+                      color: Colors.white.withValues(alpha: 0.7),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.5),
@@ -285,18 +285,18 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                   decoration: InputDecoration(
                     hintText:
                         'Mention your preferred focus for this session...',
-                    hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+                    hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
                     filled: true,
                     fillColor: AppTheme.backgroundDark,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide:
-                          BorderSide(color: Colors.white.withOpacity(0.2)),
+                          BorderSide(color: Colors.white.withValues(alpha: 0.2)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide:
-                          BorderSide(color: Colors.white.withOpacity(0.2)),
+                          BorderSide(color: Colors.white.withValues(alpha: 0.2)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -318,7 +318,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
               ),
               child: Text('Cancel',
                   style: TextStyle(
-                      color: Colors.white.withOpacity(0.7), fontSize: 15)),
+                      color: Colors.white.withValues(alpha: 0.7), fontSize: 15)),
             ),
             ElevatedButton.icon(
               onPressed: () => Navigator.pop(ctx, true),
@@ -380,7 +380,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.calendar_month,
@@ -414,7 +414,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                   const SizedBox(height: 16),
                   Text('Loading appointments...',
                       style: TextStyle(
-                          color: Colors.white.withOpacity(0.6), fontSize: 14)),
+                          color: Colors.white.withValues(alpha: 0.6), fontSize: 14)),
                 ],
               ),
             )
@@ -428,12 +428,12 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                         Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryIndigo.withOpacity(0.1),
+                            color: AppTheme.primaryIndigo.withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(Icons.event_available_rounded,
                               size: 64,
-                              color: AppTheme.primaryIndigo.withOpacity(0.6)),
+                              color: AppTheme.primaryIndigo.withValues(alpha: 0.6)),
                         ),
                         const SizedBox(height: 24),
                         Text(
@@ -455,7 +455,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                               : 'Set backend URL to enable booking sync',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 14,
                           ),
                         ),
@@ -489,10 +489,10 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                         color: AppTheme.cardDark,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                            color: statusColor.withOpacity(0.3), width: 1.5),
+                            color: statusColor.withValues(alpha: 0.3), width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
+                            color: Colors.black.withValues(alpha: 0.2),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),
@@ -513,7 +513,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                     Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: statusColor.withOpacity(0.15),
+                                        color: statusColor.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Icon(
@@ -546,7 +546,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                               Icon(Icons.access_time_rounded,
                                                   size: 14,
                                                   color: Colors.white
-                                                      .withOpacity(0.6)),
+                                                      .withValues(alpha: 0.6)),
                                               const SizedBox(width: 4),
                                               Text(
                                                 date != null
@@ -555,7 +555,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                                     : 'Time not set',
                                                 style: TextStyle(
                                                   color: Colors.white
-                                                      .withOpacity(0.7),
+                                                      .withValues(alpha: 0.7),
                                                   fontSize: 13,
                                                 ),
                                               ),
@@ -564,12 +564,12 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                                 Text(' • ',
                                                     style: TextStyle(
                                                         color: Colors.white
-                                                            .withOpacity(0.5))),
+                                                            .withValues(alpha: 0.5))),
                                                 Text(
                                                   '${item['duration_minutes']} min',
                                                   style: TextStyle(
                                                     color: Colors.white
-                                                        .withOpacity(0.7),
+                                                        .withValues(alpha: 0.7),
                                                     fontSize: 13,
                                                   ),
                                                 ),
@@ -583,7 +583,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 12, vertical: 6),
                                       decoration: BoxDecoration(
-                                        color: statusColor.withOpacity(0.15),
+                                        color: statusColor.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(20),
                                         border: Border.all(
                                             color: statusColor, width: 1.5),
@@ -622,11 +622,11 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                         horizontal: 12, vertical: 8),
                                     decoration: BoxDecoration(
                                       color: AppTheme.primaryIndigo
-                                          .withOpacity(0.1),
+                                          .withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: AppTheme.primaryIndigo
-                                            .withOpacity(0.3),
+                                            .withValues(alpha: 0.3),
                                       ),
                                     ),
                                     child: Row(
@@ -657,7 +657,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.05),
+                                      color: Colors.white.withValues(alpha: 0.05),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Row(
@@ -667,7 +667,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                         Icon(
                                           Icons.note_alt_outlined,
                                           size: 16,
-                                          color: Colors.white.withOpacity(0.5),
+                                          color: Colors.white.withValues(alpha: 0.5),
                                         ),
                                         const SizedBox(width: 8),
                                         Expanded(
@@ -675,7 +675,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                             (item['notes'] ?? '').toString(),
                                             style: TextStyle(
                                               color:
-                                                  Colors.white.withOpacity(0.7),
+                                                  Colors.white.withValues(alpha: 0.7),
                                               fontSize: 13,
                                               fontStyle: FontStyle.italic,
                                             ),
@@ -807,7 +807,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                 if (_treatmentPlans.isEmpty)
                   Text(
                     'No treatment plans received yet.',
-                    style: TextStyle(color: Colors.white.withOpacity(0.65)),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
                   )
                 else
                   Expanded(
@@ -837,7 +837,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                       decoration: BoxDecoration(
-                                        color: AppTheme.primaryIndigo.withOpacity(0.2),
+                                        color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
@@ -854,20 +854,20 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   'Approach: ${(plan['treatment_approach'] ?? 'Not specified').toString()}',
-                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12),
                                 ),
                                 Text(
                                   'Frequency: ${(plan['session_frequency'] ?? 'Not specified').toString()}',
-                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12),
                                 ),
                                 Text(
                                   'Goals: ${goals.length}',
-                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12),
                                 ),
                                 if (createdAt != null)
                                   Text(
                                     'Sent: ${DateFormat('MMM dd, yyyy • h:mm a').format(createdAt)}',
-                                    style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 11),
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 11),
                                   ),
                                 const SizedBox(height: 12),
                                 Row(

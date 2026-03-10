@@ -65,11 +65,11 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.note_outlined, size: 64, color: Colors.white.withOpacity(0.3)),
+                      Icon(Icons.note_outlined, size: 64, color: Colors.white.withValues(alpha: 0.3)),
                       const SizedBox(height: 16),
                       Text(
                         'No session notes yet',
-                        style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 16),
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 16),
                       ),
                     ],
                   ),
@@ -109,7 +109,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: riskColor.withOpacity(0.2),
+                      color: riskColor.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: riskColor, width: 1.5),
                     ),
@@ -125,7 +125,7 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
                   const Spacer(),
                   Text(
                     DateFormat('MMM dd, yyyy').format(note.sessionDate),
-                    style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13),
                   ),
                 ],
               ),
@@ -143,26 +143,26 @@ class _SessionNotesScreenState extends State<SessionNotesScreen> {
               const SizedBox(height: 8),
               Text(
                 'Assessment: ${note.assessment}',
-                style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 13),
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.timer, size: 14, color: Colors.white.withOpacity(0.5)),
+                  Icon(Icons.timer, size: 14, color: Colors.white.withValues(alpha: 0.5)),
                   const SizedBox(width: 4),
                   Text(
                     '${note.durationMinutes} min',
-                    style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 12),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12),
                   ),
                   const SizedBox(width: 16),
                   if (note.isLocked) ...[
-                    Icon(Icons.lock, size: 14, color: Colors.amber.withOpacity(0.8)),
+                    Icon(Icons.lock, size: 14, color: Colors.amber.withValues(alpha: 0.8)),
                     const SizedBox(width: 4),
                     Text(
                       'Locked',
-                      style: TextStyle(color: Colors.amber.withOpacity(0.8), fontSize: 12),
+                      style: TextStyle(color: Colors.amber.withValues(alpha: 0.8), fontSize: 12),
                     ),
                   ],
                 ],
@@ -358,7 +358,7 @@ class _SessionNoteFormDialogState extends State<_SessionNoteFormDialog> {
                       _buildTextField(_moodController, 'Patient mood during session', maxLines: 1),
                       const SizedBox(height: 16),
                       
-                      Text('Patient Engagement (1-10)', style: TextStyle(color: Colors.white.withOpacity(0.8))),
+                      Text('Patient Engagement (1-10)', style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
                       Slider(
                         value: _patientEngagement.toDouble(),
                         min: 1,
@@ -415,7 +415,7 @@ class _SessionNoteFormDialogState extends State<_SessionNoteFormDialog> {
       maxLines: maxLines,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+        hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
         filled: true,
         fillColor: AppTheme.backgroundDark,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -438,7 +438,7 @@ class _SessionNoteFormDialogState extends State<_SessionNoteFormDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Session Date', style: TextStyle(color: Colors.white.withOpacity(0.8))),
+        Text('Session Date', style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
         const SizedBox(height: 8),
         ElevatedButton.icon(
           onPressed: () async {
@@ -462,7 +462,7 @@ class _SessionNoteFormDialogState extends State<_SessionNoteFormDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Duration (min)', style: TextStyle(color: Colors.white.withOpacity(0.8))),
+        Text('Duration (min)', style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
           value: _durationMinutes,
@@ -603,7 +603,7 @@ class _SessionNoteDetailsDialog extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.amber.withOpacity(0.2),
+                      color: Colors.amber.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: Colors.amber),
                     ),
@@ -654,7 +654,7 @@ class _SessionNoteDetailsDialog extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: AppTheme.riskRed.withOpacity(0.1),
+                          color: AppTheme.riskRed.withValues(alpha: 0.1),
                           border: Border.all(color: AppTheme.riskRed),
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -718,7 +718,7 @@ class _SessionNoteDetailsDialog extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             content,
-            style:  TextStyle(color: Colors.white.withOpacity(0.9)),
+            style:  TextStyle(color: Colors.white.withValues(alpha: 0.9)),
           ),
         ],
       ),

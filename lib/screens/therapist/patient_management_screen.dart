@@ -75,6 +75,7 @@ class _PatientManagementScreenState extends State<PatientManagementScreen> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
       );
@@ -169,7 +170,7 @@ class _PatientManagementScreenState extends State<PatientManagementScreen> {
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: riskColor.withOpacity(0.2),
+                    color: riskColor.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -336,7 +337,8 @@ class _PatientManagementScreenState extends State<PatientManagementScreen> {
               _emailController.clear();
               _ageController.clear();
               await _loadPatients();
-              if (mounted) Navigator.pop(context);
+              if (!context.mounted) return;
+              Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.primaryIndigo,

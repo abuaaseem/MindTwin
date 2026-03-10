@@ -140,7 +140,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.calendar_month_rounded,
@@ -191,7 +191,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       Text(
                         '${_filteredAppointments.length} appointment(s)',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
+                          color: Colors.white.withValues(alpha: 0.7),
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -200,7 +200,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       Text(
                         'Filter: ${_filterStatus == 'all' ? 'All' : _statusLabel(_filterStatus)}',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.5),
+                          color: Colors.white.withValues(alpha: 0.5),
                           fontSize: 12,
                         ),
                       ),
@@ -219,13 +219,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                                 padding: const EdgeInsets.all(24),
                                 decoration: BoxDecoration(
                                   color:
-                                      const Color(0xFF5C6BC0).withOpacity(0.1),
+                                      const Color(0xFF5C6BC0).withValues(alpha: 0.1),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(Icons.event_busy_rounded,
                                     size: 64,
                                     color: const Color(0xFF5C6BC0)
-                                        .withOpacity(0.5)),
+                                        .withValues(alpha: 0.5)),
                               ),
                               const SizedBox(height: 20),
                               const Text(
@@ -239,7 +239,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                               Text(
                                 'Schedule a new appointment below',
                                 style: TextStyle(
-                                    color: Colors.white.withOpacity(0.5),
+                                    color: Colors.white.withValues(alpha: 0.5),
                                     fontSize: 14),
                               ),
                             ],
@@ -279,13 +279,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           border: Border.all(
             color: isSelected
                 ? AppTheme.primaryIndigo
-                : Colors.white.withOpacity(0.2),
+                : Colors.white.withValues(alpha: 0.2),
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white.withOpacity(0.7),
+            color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.7),
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),
@@ -304,10 +304,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: statusColor.withOpacity(0.3), width: 1.5),
+        border: Border.all(color: statusColor.withValues(alpha: 0.3), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -329,7 +329,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.15),
+                        color: statusColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -355,7 +355,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           Text(
                             _formatAppointmentType(appointment.type),
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.65),
+                              color: Colors.white.withValues(alpha: 0.65),
                               fontSize: 13,
                             ),
                           ),
@@ -366,7 +366,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: statusColor.withOpacity(0.15),
+                        color: statusColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: statusColor, width: 1.5),
                       ),
@@ -402,13 +402,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
+                    color: Colors.white.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
                       Icon(Icons.calendar_today_rounded,
-                          size: 16, color: Colors.white.withOpacity(0.6)),
+                          size: 16, color: Colors.white.withValues(alpha: 0.6)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -417,7 +417,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           style: TextStyle(
                             color: isPast
                                 ? AppTheme.warningAmber
-                                : Colors.white.withOpacity(0.85),
+                                : Colors.white.withValues(alpha: 0.85),
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
@@ -425,12 +425,12 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                       ),
                       const SizedBox(width: 12),
                       Icon(Icons.timer_rounded,
-                          size: 16, color: Colors.white.withOpacity(0.6)),
+                          size: 16, color: Colors.white.withValues(alpha: 0.6)),
                       const SizedBox(width: 4),
                       Text(
                         '${appointment.durationMinutes} min',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.85),
+                          color: Colors.white.withValues(alpha: 0.85),
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                         ),
@@ -446,10 +446,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryIndigo.withOpacity(0.1),
+                      color: AppTheme.primaryIndigo.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: AppTheme.primaryIndigo.withOpacity(0.3),
+                        color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
@@ -483,7 +483,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                       fontSize: 12,
                       fontStyle: FontStyle.italic,
                     ),
@@ -502,7 +502,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppTheme.riskRed,
                             side: BorderSide(
-                              color: AppTheme.riskRed.withOpacity(0.6),
+                              color: AppTheme.riskRed.withValues(alpha: 0.6),
                             ),
                           ),
                         ),
@@ -891,13 +891,13 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
           border: Border.all(
             color: isSelected
                 ? AppTheme.primaryIndigo
-                : Colors.white.withOpacity(0.2),
+                : Colors.white.withValues(alpha: 0.2),
           ),
         ),
         child: Text(
           '$minutes',
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white.withOpacity(0.7),
+            color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.7),
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),

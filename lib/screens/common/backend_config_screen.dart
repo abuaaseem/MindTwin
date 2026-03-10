@@ -143,8 +143,8 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.1),
-                border: Border.all(color: AppTheme.primaryIndigo.withOpacity(0.3)),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.1),
+                border: Border.all(color: AppTheme.primaryIndigo.withValues(alpha: 0.3)),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -164,7 +164,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                         ? 'Web browsers cannot auto-detect the backend. Please enter your backend IP/URL manually.'
                         : 'Choose how you want to connect to your backend server.',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
+                      color: Colors.white.withValues(alpha: 0.7),
                       fontSize: 14,
                     ),
                   ),
@@ -236,7 +236,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 hintText: 'http://192.168.1.100:5000',
-                hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+                hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
                 labelText: 'Backend URL',
                 labelStyle: const TextStyle(color: Colors.white70),
                 prefixIcon: const Icon(Icons.link, color: Colors.white70),
@@ -244,11 +244,11 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                 fillColor: AppTheme.cardDark,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.white.withOpacity(0.2)),
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -262,8 +262,8 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.blue.withOpacity(0.1),
-                border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                color: Colors.blue.withValues(alpha: 0.1),
+                border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Column(
@@ -289,7 +289,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                     '• Localhost: http://localhost:5000\n'
                     '• Cloud URL: https://api.mindtwin.app',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.7),
+                      color: Colors.white.withValues(alpha: 0.7),
                       fontSize: 12,
                     ),
                   ),
@@ -304,12 +304,12 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: _isSuccess
-                      ? AppTheme.safeGreen.withOpacity(0.1)
-                      : AppTheme.riskRed.withOpacity(0.1),
+                      ? AppTheme.safeGreen.withValues(alpha: 0.1)
+                      : AppTheme.riskRed.withValues(alpha: 0.1),
                   border: Border.all(
                     color: _isSuccess
-                        ? AppTheme.safeGreen.withOpacity(0.5)
-                        : AppTheme.riskRed.withOpacity(0.5),
+                        ? AppTheme.safeGreen.withValues(alpha: 0.5)
+                        : AppTheme.riskRed.withValues(alpha: 0.5),
                   ),
                   borderRadius: BorderRadius.circular(8),
                 ),

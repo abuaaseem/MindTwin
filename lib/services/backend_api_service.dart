@@ -141,7 +141,9 @@ class BackendApiService {
       }
     }
 
-    return null;
+    // Fallback URL when backend not configured
+    _resolvedBaseUrl = 'http://localhost:5000';
+    return _resolvedBaseUrl;
   }
 
   String _normalizeBaseUrl(String url) {

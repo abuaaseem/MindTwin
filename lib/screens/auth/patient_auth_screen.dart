@@ -187,7 +187,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
             end: Alignment.bottomRight,
             colors: [
               AppTheme.backgroundDark,
-              AppTheme.primaryIndigo.withOpacity(0.3),
+              AppTheme.primaryIndigo.withValues(alpha: 0.3),
             ],
           ),
         ),
@@ -210,7 +210,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                             gradient: LinearGradient(
                               colors: [
                                 AppTheme.primaryIndigo,
-                                AppTheme.primaryIndigo.withOpacity(0.6),
+                                AppTheme.primaryIndigo.withValues(alpha: 0.6),
                               ],
                             ),
                             borderRadius: BorderRadius.circular(18),
@@ -234,7 +234,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                               ? 'Continue your wellness journey'
                               : 'Track your mental health with AI support',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.7),
+                            color: Colors.white.withValues(alpha: 0.7),
                             fontSize: 14,
                           ),
                           textAlign: TextAlign.center,
@@ -249,7 +249,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.riskRed.withOpacity(0.2),
+                        color: AppTheme.riskRed.withValues(alpha: 0.2),
                         border: Border.all(color: AppTheme.riskRed),
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -335,7 +335,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                         Text(
                           '🔐 Security Questions',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.9),
+                            color: Colors.white.withValues(alpha: 0.9),
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -344,7 +344,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                         Text(
                           'These help you recover your password if needed',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             fontSize: 12,
                           ),
                         ),
@@ -424,7 +424,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                               ? "Don't have an account? "
                               : 'Already have an account? ',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 14,
                           ),
                         ),
@@ -469,7 +469,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.9),
+            color: Colors.white.withValues(alpha: 0.9),
             fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
@@ -477,10 +477,10 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.08),
+            color: Colors.white.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Colors.white.withOpacity(0.1),
+              color: Colors.white.withValues(alpha: 0.1),
             ),
           ),
           child: TextField(
@@ -490,7 +490,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: TextStyle(
-                color: Colors.white.withOpacity(0.4),
+                color: Colors.white.withValues(alpha: 0.4),
                 fontSize: 14,
               ),
               prefixIcon: Icon(icon, color: AppTheme.primaryIndigo, size: 20),

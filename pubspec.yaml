@@ -33,8 +33,10 @@ dependencies:
   record: ^6.2.0
   audioplayers: ^5.2.1
   
-  # FCM Push Notifications
+  # Firebase
   firebase_core: ^3.15.2
+  firebase_auth: ^5.5.0
+  cloud_firestore: ^5.6.0
   firebase_messaging: ^15.2.10
   
   # Security & Utilities
@@ -56,7 +58,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-assets:
+  assets:
     - assets/icon/
 
 flutter_icons:

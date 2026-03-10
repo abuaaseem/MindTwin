@@ -181,7 +181,7 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
               });
             },
             backgroundColor: AppTheme.cardDark,
-            indicatorColor: AppTheme.primaryIndigo.withOpacity(0.3),
+            indicatorColor: AppTheme.primaryIndigo.withValues(alpha: 0.3),
             leading: Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(

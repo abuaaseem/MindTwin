@@ -154,7 +154,7 @@ class _SOSButtonState extends State<SOSButton>
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.riskRed.withOpacity(0.5),
+                  color: AppTheme.riskRed.withValues(alpha: 0.5),
                   blurRadius: 30,
                   spreadRadius: 10,
                 ),

@@ -83,11 +83,11 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.note_alt_outlined, size: 64, color: Colors.white.withOpacity(0.3)),
+          Icon(Icons.note_alt_outlined, size: 64, color: Colors.white.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
           Text(
             'No active treatment plan',
-            style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 16),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 16),
           ),
           const SizedBox(height: 32),
           if (_allPlans.isNotEmpty) ...[
@@ -136,7 +136,7 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
                   const SizedBox(height: 12),
                   Text(
                     'Created: ${DateFormat('MMM dd, yyyy').format(plan.createdAt)}',
-                    style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 13),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
                   ),
                   const SizedBox(height: 16),
                   
@@ -154,7 +154,7 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
                       const SizedBox(height: 8),
                       LinearProgressIndicator(
                         value: progress / 100,
-                        backgroundColor: Colors.white.withOpacity(0.1),
+                        backgroundColor: Colors.white.withValues(alpha: 0.1),
                         valueColor: AlwaysStoppedAnimation(progress >= 75 ? AppTheme.safeGreen : AppTheme.primaryIndigo),
                         minHeight: 8,
                       ),
@@ -302,7 +302,7 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: AppTheme.primaryIndigo.withOpacity(0.2),
+        color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppTheme.primaryIndigo),
       ),
@@ -336,7 +336,7 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.2),
+                    color: statusColor.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: statusColor),
                   ),
@@ -350,25 +350,25 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
             const SizedBox(height: 8),
             Text(
               'Target: ${goal.targetDate}',
-              style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 12),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12),
             ),
             const SizedBox(height: 12),
             LinearProgressIndicator(
               value: progress / 100,
-              backgroundColor: Colors.white.withOpacity(0.1),
+              backgroundColor: Colors.white.withValues(alpha: 0.1),
               valueColor: AlwaysStoppedAnimation(statusColor),
               minHeight: 6,
             ),
             const SizedBox(height: 4),
             Text(
               '$progress% complete',
-              style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 11),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11),
             ),
             if (goal.progressNotes != null) ...[
               const SizedBox(height: 8),
               Text(
                 goal.progressNotes!,
-                style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12, fontStyle: FontStyle.italic),
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12, fontStyle: FontStyle.italic),
               ),
             ],
           ],
@@ -632,7 +632,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
                         style: const TextStyle(color: Colors.white),
                         decoration: InputDecoration(
                           hintText: 'e.g., Major Depressive Disorder',
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+                          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
                           filled: true,
                           fillColor: AppTheme.backgroundDark,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -661,7 +661,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
                           labelText: 'ICD-10 Codes',
                           hintText: 'e.g., F32.1, F41.1',
                           labelStyle: const TextStyle(color: Colors.white70),
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
+                          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
                           filled: true,
                           fillColor: AppTheme.backgroundDark,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -868,7 +868,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
                   labelText: 'Goal Description',
                   hintText: 'e.g., Reduce anxiety symptoms by 50%',
                   labelStyle: const TextStyle(color: Colors.white70),
-                  hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
+                  hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
                   filled: true,
                   fillColor: AppTheme.backgroundDark,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),

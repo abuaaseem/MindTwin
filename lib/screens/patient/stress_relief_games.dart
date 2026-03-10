@@ -34,12 +34,12 @@ class StressReliefGamesScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    AppTheme.primaryIndigo.withOpacity(0.24),
-                    AppTheme.primaryIndigo.withOpacity(0.08),
+                    AppTheme.primaryIndigo.withValues(alpha: 0.24),
+                    AppTheme.primaryIndigo.withValues(alpha: 0.08),
                   ],
                 ),
                 border: Border.all(
-                  color: AppTheme.primaryIndigo.withOpacity(0.35),
+                  color: AppTheme.primaryIndigo.withValues(alpha: 0.35),
                 ),
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -48,7 +48,7 @@ class StressReliefGamesScreen extends StatelessWidget {
                   Text(
                     'Current risk level',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.72),
+                      color: Colors.white.withValues(alpha: 0.72),
                       fontSize: 13,
                     ),
                   ),
@@ -66,7 +66,7 @@ class StressReliefGamesScreen extends StatelessWidget {
                     'Play one activity for 3 to 5 minutes to reset your focus and calm your nervous system.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.62),
+                      color: Colors.white.withValues(alpha: 0.62),
                       fontSize: 13,
                     ),
                   ),
@@ -175,7 +175,7 @@ class _GameTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppTheme.cardDark,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withOpacity(0.12)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
         ),
         child: Row(
           children: [
@@ -183,7 +183,7 @@ class _GameTile extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.18),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.18),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: Colors.white),
@@ -205,7 +205,7 @@ class _GameTile extends StatelessWidget {
                   Text(
                     subtitle,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.62),
+                      color: Colors.white.withValues(alpha: 0.62),
                       fontSize: 12,
                     ),
                   ),
@@ -214,7 +214,7 @@ class _GameTile extends StatelessWidget {
             ),
             Icon(
               Icons.chevron_right,
-              color: Colors.white.withOpacity(0.45),
+              color: Colors.white.withValues(alpha: 0.45),
             ),
           ],
         ),
@@ -299,7 +299,7 @@ class _BubblePopGameState extends State<BubblePopGame> {
                 decoration: BoxDecoration(
                   color: AppTheme.cardDark,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 ),
                 padding: const EdgeInsets.all(10),
                 child: GridView.builder(
@@ -317,11 +317,11 @@ class _BubblePopGameState extends State<BubblePopGame> {
                         duration: const Duration(milliseconds: 160),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: bubble.color.withOpacity(0.85),
+                          color: bubble.color.withValues(alpha: 0.85),
                           boxShadow: [
                             BoxShadow(
                               blurRadius: 10,
-                              color: bubble.color.withOpacity(0.45),
+                              color: bubble.color.withValues(alpha: 0.45),
                             ),
                           ],
                         ),
@@ -343,11 +343,11 @@ class _BubblePopGameState extends State<BubblePopGame> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Column(
         children: [
-          Text(label, style: TextStyle(color: Colors.white.withOpacity(0.6))),
+          Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.6))),
           Text(
             value,
             style: const TextStyle(
@@ -452,7 +452,7 @@ class _ZenFlowGameState extends State<ZenFlowGame> {
                 ),
                 Text(
                   'Particles ${_particles.length}',
-                  style: TextStyle(color: Colors.white.withOpacity(0.7)),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
                 ),
                 TextButton(
                   onPressed: () {
@@ -481,7 +481,7 @@ class _ZenFlowGameState extends State<ZenFlowGame> {
                       Color(0xFF0D1120),
                     ],
                   ),
-                  border: Border.all(color: Colors.white.withOpacity(0.1)),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 ),
                 child: CustomPaint(
                   painter: _ZenFlowPainter(_particles),
@@ -521,7 +521,7 @@ class _ZenFlowPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     for (final p in particles) {
       final paint = Paint()
-        ..color = p.color.withOpacity(p.life.clamp(0, 1))
+        ..color = p.color.withValues(alpha: p.life.clamp(0, 1))
         ..style = PaintingStyle.fill;
       canvas.drawCircle(p.offset, p.size, paint);
     }
@@ -618,7 +618,7 @@ class _InfiniteSpinnerGameState extends State<InfiniteSpinnerGame>
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: AppTheme.primaryIndigo.withOpacity(0.45),
+                            color: AppTheme.primaryIndigo.withValues(alpha: 0.45),
                             blurRadius: 18,
                             spreadRadius: 4,
                           ),
@@ -640,7 +640,7 @@ class _InfiniteSpinnerGameState extends State<InfiniteSpinnerGame>
               _velocity == 0
                   ? 'Swipe on spinner to flick it'
                   : 'Keep momentum above zero to stabilize focus',
-              style: TextStyle(color: Colors.white.withOpacity(0.7)),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
             ),
             const SizedBox(height: 20),
           ],
@@ -735,14 +735,14 @@ class _BreathingNebulaGameState extends State<BreathingNebulaGame>
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          const Color(0xFF93C5FD).withOpacity(0.95),
-                          const Color(0xFF6366F1).withOpacity(0.6),
-                          const Color(0xFF111827).withOpacity(0.3),
+                          const Color(0xFF93C5FD).withValues(alpha: 0.95),
+                          const Color(0xFF6366F1).withValues(alpha: 0.6),
+                          const Color(0xFF111827).withValues(alpha: 0.3),
                         ],
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppTheme.primaryIndigo.withOpacity(0.45),
+                          color: AppTheme.primaryIndigo.withValues(alpha: 0.45),
                           blurRadius: 24,
                           spreadRadius: 8,
                         ),
@@ -762,7 +762,7 @@ class _BreathingNebulaGameState extends State<BreathingNebulaGame>
                 const SizedBox(height: 8),
                 Text(
                   'Cycles completed: $_sessionCycles',
-                  style: TextStyle(color: Colors.white.withOpacity(0.68)),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.68)),
                 ),
               ],
             ),
@@ -868,7 +868,7 @@ class _SoundscapeMixerGameState extends State<SoundscapeMixerGame> {
               decoration: BoxDecoration(
                 color: AppTheme.cardDark,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -883,7 +883,7 @@ class _SoundscapeMixerGameState extends State<SoundscapeMixerGame> {
                   const SizedBox(height: 4),
                   Text(
                     'Target: $_targetProfile',
-                    style: TextStyle(color: Colors.white.withOpacity(0.68)),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.68)),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -915,7 +915,7 @@ class _SoundscapeMixerGameState extends State<SoundscapeMixerGame> {
             Text(
               'Streak: $streak',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white.withOpacity(0.75)),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.75)),
             ),
           ],
         ),
@@ -935,7 +935,7 @@ class _SoundscapeMixerGameState extends State<SoundscapeMixerGame> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -949,7 +949,7 @@ class _SoundscapeMixerGameState extends State<SoundscapeMixerGame> {
             min: 0,
             max: 1,
             activeColor: color,
-            inactiveColor: Colors.white.withOpacity(0.18),
+            inactiveColor: Colors.white.withValues(alpha: 0.18),
             onChanged: onChanged,
           ),
         ],

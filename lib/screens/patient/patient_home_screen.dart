@@ -100,7 +100,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           color: AppTheme.cardDark,
           border: Border(
             top: BorderSide(
-              color: Colors.white.withOpacity(0.1),
+              color: Colors.white.withValues(alpha: 0.1),
               width: 1,
             ),
           ),
@@ -113,7 +113,7 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
             });
           },
           backgroundColor: Colors.transparent,
-          indicatorColor: AppTheme.primaryIndigo.withOpacity(0.3),
+          indicatorColor: AppTheme.primaryIndigo.withValues(alpha: 0.3),
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.edit_note),

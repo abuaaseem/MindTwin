@@ -77,7 +77,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.timeline,
@@ -113,7 +113,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,7 +168,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
       decoration: BoxDecoration(
         color: AppTheme.backgroundDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -186,7 +186,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -219,7 +219,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
             child: Text(
               'No appointments sent yet',
               style: TextStyle(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
               ),
             ),
           )
@@ -268,7 +268,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
             child: Text(
               'No treatment plans sent yet',
               style: TextStyle(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
               ),
             ),
           )
@@ -307,7 +307,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,7 +324,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
           Text(
             subtitle,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 13,
             ),
           ),
@@ -393,10 +393,10 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: isCompleted ? color.withOpacity(0.2) : Colors.grey.withOpacity(0.1),
+            color: isCompleted ? color.withValues(alpha: 0.2) : Colors.grey.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isCompleted ? color : Colors.grey.withOpacity(0.3),
+              color: isCompleted ? color : Colors.grey.withValues(alpha: 0.3),
               width: 1.5,
             ),
           ),
@@ -410,7 +410,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  color: isCompleted ? Colors.white : Colors.white.withOpacity(0.5),
+                  color: isCompleted ? Colors.white : Colors.white.withValues(alpha: 0.5),
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -422,8 +422,8 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
                     : 'Pending',
                 style: TextStyle(
                   color: isCompleted
-                      ? Colors.white.withOpacity(0.6)
-                      : Colors.white.withOpacity(0.4),
+                      ? Colors.white.withValues(alpha: 0.6)
+                      : Colors.white.withValues(alpha: 0.4),
                   fontSize: 11,
                 ),
               ),
@@ -440,7 +440,7 @@ class _DeliveryTimelineScreenState extends State<DeliveryTimelineScreen> {
       child: Container(
         width: 2,
         height: 16,
-        color: completed ? Colors.green.withOpacity(0.5) : Colors.grey.withOpacity(0.2),
+        color: completed ? Colors.green.withValues(alpha: 0.5) : Colors.grey.withValues(alpha: 0.2),
       ),
     );
   }

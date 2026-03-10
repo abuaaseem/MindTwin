@@ -166,7 +166,7 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
         color: AppTheme.cardDark,
         border: Border.all(
           color: unreadCount > 0 
-              ? AppTheme.primaryIndigo.withOpacity(0.5)
+              ? AppTheme.primaryIndigo.withValues(alpha: 0.5)
               : Colors.grey[700]!,
           width: unreadCount > 0 ? 2 : 1,
         ),
@@ -186,7 +186,7 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryIndigo.withOpacity(0.3),
+                    color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
@@ -243,11 +243,11 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
                                   children: [
                                     Icon(Icons.circle_outlined,
                                         size: 14,
-                                        color: Colors.white.withOpacity(0.4)),
+                                        color: Colors.white.withValues(alpha: 0.4)),
                                     const SizedBox(width: 4),
                                     Text('Sent',
                                         style: TextStyle(
-                                          color: Colors.white.withOpacity(0.5),
+                                          color: Colors.white.withValues(alpha: 0.5),
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                         )),
@@ -285,7 +285,7 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
                             : thread['lastMessage'] as String,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(
+                          color: Colors.white.withValues(alpha: 
                             unreadCount > 0 ? 0.8 : 0.6,
                           ),
                         ),
@@ -304,7 +304,7 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
                 const SizedBox(width: 8),
                 Icon(
                   Icons.chevron_right,
-                  color: Colors.white.withOpacity(0.3),
+                  color: Colors.white.withValues(alpha: 0.3),
                 ),
               ],
             ),

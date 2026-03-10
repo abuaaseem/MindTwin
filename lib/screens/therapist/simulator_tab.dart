@@ -200,7 +200,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
           Text(
             'Predict patient outcomes with different interventions',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 14,
             ),
           ),
@@ -212,7 +212,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AppTheme.cardDark,
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -270,10 +270,10 @@ class _SimulatorTabState extends State<SimulatorTab> {
               color: AppTheme.cardDark,
               border: Border.all(
                 color: _currentRisk > 0.7
-                    ? AppTheme.riskRed.withOpacity(0.5)
+                    ? AppTheme.riskRed.withValues(alpha: 0.5)
                     : (_currentRisk > 0.4
-                        ? Colors.orange.withOpacity(0.5)
-                        : AppTheme.safeGreen.withOpacity(0.5)),
+                        ? Colors.orange.withValues(alpha: 0.5)
+                        : AppTheme.safeGreen.withValues(alpha: 0.5)),
               ),
               borderRadius: BorderRadius.circular(12),
             ),
@@ -286,7 +286,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
                     Text(
                       'Current Risk',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.6),
+                        color: Colors.white.withValues(alpha: 0.6),
                         fontSize: 12,
                       ),
                     ),
@@ -311,10 +311,10 @@ class _SimulatorTabState extends State<SimulatorTab> {
                       : (_currentRisk > 0.4 ? Icons.info : Icons.check_circle),
                   size: 48,
                   color: _currentRisk > 0.7
-                      ? AppTheme.riskRed.withOpacity(0.5)
+                      ? AppTheme.riskRed.withValues(alpha: 0.5)
                       : (_currentRisk > 0.4
-                          ? Colors.orange.withOpacity(0.5)
-                          : AppTheme.safeGreen.withOpacity(0.5)),
+                          ? Colors.orange.withValues(alpha: 0.5)
+                          : AppTheme.safeGreen.withValues(alpha: 0.5)),
                 ),
               ],
             ),
@@ -324,7 +324,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppTheme.cardDark,
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
@@ -342,7 +342,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
                 Text(
                   _patientSummary,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.85),
+                    color: Colors.white.withValues(alpha: 0.85),
                     fontSize: 12,
                     height: 1.4,
                   ),
@@ -352,7 +352,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
                   Text(
                     'Last check-in: ${_lastCheckinAt!.toIso8601String().split('T').first}',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.55),
+                      color: Colors.white.withValues(alpha: 0.55),
                       fontSize: 11,
                     ),
                   ),
@@ -414,7 +414,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: AppTheme.cardDark,
-                    border: Border.all(color: Colors.white.withOpacity(0.1)),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: SizedBox(
@@ -432,7 +432,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: AppTheme.cardDark,
-                    border: Border.all(color: Colors.white.withOpacity(0.1)),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(
@@ -452,7 +452,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
                               Text(
                                 'Final Risk',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: Colors.white.withValues(alpha: 0.6),
                                   fontSize: 12,
                                 ),
                               ),
@@ -472,7 +472,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
                               Text(
                                 'Reduction',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: Colors.white.withValues(alpha: 0.6),
                                   fontSize: 12,
                                 ),
                               ),
@@ -526,14 +526,14 @@ class _SimulatorTabState extends State<SimulatorTab> {
           border: Border.all(
             color: isSelected
                 ? AppTheme.primaryIndigo
-                : Colors.white.withOpacity(0.1),
+                : Colors.white.withValues(alpha: 0.1),
             width: isSelected ? 2 : 1,
           ),
           borderRadius: BorderRadius.circular(12),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: AppTheme.primaryIndigo.withOpacity(0.3),
+                    color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
                     blurRadius: 10,
                   ),
                 ]
@@ -546,7 +546,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
               size: 28,
               color: isSelected
                   ? AppTheme.primaryIndigo
-                  : Colors.white.withOpacity(0.6),
+                  : Colors.white.withValues(alpha: 0.6),
             ),
             const SizedBox(height: 8),
             Text(
@@ -563,7 +563,7 @@ class _SimulatorTabState extends State<SimulatorTab> {
               description,
               style: TextStyle(
                 fontSize: 10,
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
               ),
               textAlign: TextAlign.center,
             ),
@@ -660,7 +660,7 @@ class TrajectoryChartPainter extends CustomPainter {
       Offset(0, height * 0.3),
       Offset(size.width, height * 0.3),
       Paint()
-        ..color = Colors.white.withOpacity(0.1)
+        ..color = Colors.white.withValues(alpha: 0.1)
         ..strokeWidth = 1,
     );
 

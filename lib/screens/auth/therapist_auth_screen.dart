@@ -189,7 +189,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
             end: Alignment.bottomRight,
             colors: [
               AppTheme.backgroundDark,
-              AppTheme.accentCyan.withOpacity(0.2),
+              AppTheme.accentCyan.withValues(alpha: 0.2),
             ],
           ),
         ),
@@ -212,7 +212,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                             gradient: LinearGradient(
                               colors: [
                                 AppTheme.accentCyan,
-                                AppTheme.accentCyan.withOpacity(0.6),
+                                AppTheme.accentCyan.withValues(alpha: 0.6),
                               ],
                             ),
                             borderRadius: BorderRadius.circular(18),
@@ -236,7 +236,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                               ? 'Access your clinical dashboard'
                               : 'Register for professional access',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.7),
+                            color: Colors.white.withValues(alpha: 0.7),
                             fontSize: 14,
                           ),
                           textAlign: TextAlign.center,
@@ -251,7 +251,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.riskRed.withOpacity(0.2),
+                        color: AppTheme.riskRed.withValues(alpha: 0.2),
                         border: Border.all(color: AppTheme.riskRed),
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -344,8 +344,8 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppTheme.accentCyan.withOpacity(0.1),
-                            border: Border.all(color: AppTheme.accentCyan.withOpacity(0.3)),
+                            color: AppTheme.accentCyan.withValues(alpha: 0.1),
+                            border: Border.all(color: AppTheme.accentCyan.withValues(alpha: 0.3)),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -356,7 +356,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                                 child: Text(
                                   'Security Questions for Account Recovery',
                                   style: TextStyle(
-                                    color: Colors.white.withOpacity(0.9),
+                                    color: Colors.white.withValues(alpha: 0.9),
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -369,7 +369,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                         _buildTextField(
                           controller: question1Controller,
                           label: 'Security Question 1',
-                          hint: 'e.g., City of your first practice?',
+                          hint: 'What was the name of your first pet?',
                           icon: Icons.help_outline,
                         ),
                         const SizedBox(height: 12),
@@ -383,7 +383,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                         _buildTextField(
                           controller: question2Controller,
                           label: 'Security Question 2',
-                          hint: 'e.g., Your mentor\'s last name?',
+                          hint: 'What city were you born in?',
                           icon: Icons.help_outline,
                         ),
                         const SizedBox(height: 12),
@@ -395,34 +395,6 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                         ),
                         const SizedBox(height: 24),
                       ],
-                    ),
-
-                  // Professional note (signup only)
-                  if (!isLogin)
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      margin: const EdgeInsets.only(bottom: 24),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.1),
-                        border: Border.all(color: Colors.amber.withOpacity(0.3)),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('⚠️', style: TextStyle(fontSize: 18)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Testing Mode: In production, therapist accounts are created by administrators only. This self-registration is for development purposes.',
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
-                                fontSize: 11,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
 
                   // Submit button
@@ -469,7 +441,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                               ? "Need professional access? "
                               : 'Already registered? ',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 14,
                           ),
                         ),
@@ -514,7 +486,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withOpacity(0.9),
+            color: Colors.white.withValues(alpha: 0.9),
             fontSize: 13,
             fontWeight: FontWeight.w500,
           ),
@@ -522,10 +494,10 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
         const SizedBox(height: 8),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.08),
+            color: Colors.white.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Colors.white.withOpacity(0.1),
+              color: Colors.white.withValues(alpha: 0.1),
             ),
           ),
           child: TextField(
@@ -535,7 +507,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
             decoration: InputDecoration(
               hintText: hint,
               hintStyle: TextStyle(
-                color: Colors.white.withOpacity(0.4),
+                color: Colors.white.withValues(alpha: 0.4),
                 fontSize: 14,
               ),
               prefixIcon: Icon(icon, color: AppTheme.accentCyan, size: 20),

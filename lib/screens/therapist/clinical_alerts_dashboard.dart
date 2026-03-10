@@ -103,7 +103,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.2),
+                color: Colors.red.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.warning_rounded,
@@ -154,10 +154,10 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -230,7 +230,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
       decoration: BoxDecoration(
         color: AppTheme.backgroundDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -249,7 +249,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               fontSize: 10,
               fontWeight: FontWeight.w600,
             ),
@@ -269,13 +269,13 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
               Icon(
                 Icons.check_circle,
                 size: 64,
-                color: Colors.green.withOpacity(0.3),
+                color: Colors.green.withValues(alpha: 0.3),
               ),
               const SizedBox(height: 16),
               Text(
                 'No active alerts',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.7),
+                  color: Colors.white.withValues(alpha: 0.7),
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -284,7 +284,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
               Text(
                 'All patients are monitored and stable',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.4),
+                  color: Colors.white.withValues(alpha: 0.4),
                   fontSize: 12,
                 ),
               ),
@@ -339,9 +339,9 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: color.withOpacity(0.3)),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
           child: Text(
             title,
@@ -384,12 +384,12 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: severityColor.withOpacity(0.3),
+          color: severityColor.withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -431,7 +431,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: severityColor.withOpacity(0.2),
+                  color: severityColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: severityColor, width: 1.5),
                 ),
@@ -450,7 +450,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
           Text(
             description,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withValues(alpha: 0.8),
               fontSize: 13,
             ),
           ),
@@ -462,7 +462,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
                 child: _buildMetricBadge(
                   'Triggered',
                   triggeredValue?.toString() ?? 'N/A',
-                  Colors.white.withOpacity(0.6),
+                  Colors.white.withValues(alpha: 0.6),
                 ),
               ),
               const SizedBox(width: 8),
@@ -470,7 +470,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
                 child: _buildMetricBadge(
                   'Threshold',
                   thresholdValue?.toString() ?? 'N/A',
-                  severityColor.withOpacity(0.6),
+                  severityColor.withValues(alpha: 0.6),
                 ),
               ),
               const SizedBox(width: 8),
@@ -478,7 +478,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
                 child: _buildMetricBadge(
                   'Since',
                   timeAgo,
-                  Colors.white.withOpacity(0.4),
+                  Colors.white.withValues(alpha: 0.4),
                 ),
               ),
             ],
@@ -511,7 +511,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
     return Container(
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: bgColor.withOpacity(0.1),
+        color: bgColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: bgColor, width: 0.5),
       ),
@@ -521,7 +521,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.4),
+              color: Colors.white.withValues(alpha: 0.4),
               fontSize: 9,
               fontWeight: FontWeight.w600,
             ),
@@ -530,7 +530,7 @@ class _ClinicalAlertsDashboardState extends State<ClinicalAlertsDashboard> {
           Text(
             value,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withValues(alpha: 0.8),
               fontSize: 11,
               fontWeight: FontWeight.bold,
             ),

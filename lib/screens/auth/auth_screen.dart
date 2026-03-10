@@ -34,7 +34,7 @@ class _AuthScreenState extends State<AuthScreen> {
             end: Alignment.bottomCenter,
             colors: [
               AppTheme.backgroundDark,
-              AppTheme.backgroundDark.withOpacity(0.8),
+              AppTheme.backgroundDark.withValues(alpha: 0.8),
             ],
           ),
         ),
@@ -55,7 +55,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           gradient: LinearGradient(
                             colors: [
                               AppTheme.primaryIndigo,
-                              AppTheme.primaryIndigo.withOpacity(0.7),
+                              AppTheme.primaryIndigo.withValues(alpha: 0.7),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(20),
@@ -80,7 +80,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       Text(
                         'AI Digital Twin Mental Health',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                           fontSize: 14,
                         ),
                       ),
@@ -104,7 +104,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ? 'Continue your wellness journey'
                       : 'Start your mental health transformation',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.6),
+                    color: Colors.white.withValues(alpha: 0.6),
                     fontSize: 14,
                   ),
                 ),
@@ -115,7 +115,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.riskRed.withOpacity(0.2),
+                      color: AppTheme.riskRed.withValues(alpha: 0.2),
                       border: Border.all(color: AppTheme.riskRed),
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -222,8 +222,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppTheme.safeGreen.withOpacity(0.1),
-                          border: Border.all(color: AppTheme.safeGreen.withOpacity(0.3)),
+                          color: AppTheme.safeGreen.withValues(alpha: 0.1),
+                          border: Border.all(color: AppTheme.safeGreen.withValues(alpha: 0.3)),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Text(
@@ -255,7 +255,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       Text(
                         'These will help you recover your password if you forget it',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                           fontSize: 12,
                         ),
                       ),
@@ -375,20 +375,20 @@ class _AuthScreenState extends State<AuthScreen> {
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
             prefixIcon: Icon(icon, color: AppTheme.primaryIndigo),
             filled: true,
             fillColor: AppTheme.cardDark,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
-                color: Colors.white.withOpacity(0.1),
+                color: Colors.white.withValues(alpha: 0.1),
               ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
-                color: Colors.white.withOpacity(0.1),
+                color: Colors.white.withValues(alpha: 0.1),
               ),
             ),
             focusedBorder: OutlineInputBorder(
@@ -419,12 +419,12 @@ class _AuthScreenState extends State<AuthScreen> {
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: isSelected
-              ? AppTheme.primaryIndigo.withOpacity(0.2)
+              ? AppTheme.primaryIndigo.withValues(alpha: 0.2)
               : AppTheme.cardDark,
           border: Border.all(
             color: isSelected
                 ? AppTheme.primaryIndigo
-                : Colors.white.withOpacity(0.1),
+                : Colors.white.withValues(alpha: 0.1),
             width: 2,
           ),
           borderRadius: BorderRadius.circular(12),

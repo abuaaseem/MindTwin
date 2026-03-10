@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../services/backend_api_service.dart';
@@ -90,7 +90,7 @@ class _FederatedTabState extends State<FederatedTab> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.08)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -102,7 +102,7 @@ class _FederatedTabState extends State<FederatedTab> {
           const SizedBox(height: 6),
           Text(
             'Track what has been sent from therapist tools to patient apps.',
-            style: TextStyle(color: Colors.white.withOpacity(0.65)),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
           ),
         ],
       ),
@@ -133,7 +133,7 @@ class _FederatedTabState extends State<FederatedTab> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.4)),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
       ),
       child: Column(
         children: [
@@ -145,7 +145,7 @@ class _FederatedTabState extends State<FederatedTab> {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white.withOpacity(0.65), fontSize: 12),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 12),
           ),
         ],
       ),
@@ -158,7 +158,7 @@ class _FederatedTabState extends State<FederatedTab> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.08)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,7 +172,7 @@ class _FederatedTabState extends State<FederatedTab> {
             '1. Create treatment plan or appointment in patient tools.\n'
             '2. Confirm "Send to patient" when prompted.\n'
             '3. Verify delivery records below in this hub.',
-            style: TextStyle(color: Colors.white.withOpacity(0.72), height: 1.5),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.72), height: 1.5),
           ),
           const SizedBox(height: 12),
           Row(
@@ -180,7 +180,7 @@ class _FederatedTabState extends State<FederatedTab> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.teal.withOpacity(0.2),
+                  color: Colors.teal.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
@@ -192,7 +192,7 @@ class _FederatedTabState extends State<FederatedTab> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.2),
+                  color: Colors.orange.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(
@@ -264,7 +264,7 @@ class _FederatedTabState extends State<FederatedTab> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.08)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -279,7 +279,7 @@ class _FederatedTabState extends State<FederatedTab> {
               ),
               Text(
                 '$count',
-                style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
               ),
             ],
           ),
@@ -287,7 +287,7 @@ class _FederatedTabState extends State<FederatedTab> {
           if (children.isEmpty)
             Text(
               emptyText,
-              style: TextStyle(color: Colors.white.withOpacity(0.65)),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
             )
           else
             ...children,
@@ -327,7 +327,7 @@ class _FederatedTabState extends State<FederatedTab> {
                     Expanded(
                       child: Text(
                         subtitle,
-                        style: TextStyle(color: Colors.white.withOpacity(0.65), fontSize: 12),
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 12),
                       ),
                     ),
                     Row(
@@ -348,7 +348,7 @@ class _FederatedTabState extends State<FederatedTab> {
                             ],
                           )
                         else
-                          Icon(Icons.circle_outlined, size: 12, color: Colors.white.withOpacity(0.3)),
+                          Icon(Icons.circle_outlined, size: 12, color: Colors.white.withValues(alpha: 0.3)),
                         if (patientAccepted) ...[
                           const SizedBox(width: 8),
                           Row(
@@ -377,9 +377,9 @@ class _FederatedTabState extends State<FederatedTab> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: badgeColor.withOpacity(0.2),
+              color: badgeColor.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: badgeColor.withOpacity(0.6)),
+              border: Border.all(color: badgeColor.withValues(alpha: 0.6)),
             ),
             child: Text(
               badge,

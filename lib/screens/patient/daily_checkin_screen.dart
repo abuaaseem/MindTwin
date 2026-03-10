@@ -469,7 +469,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppTheme.safeGreen.withOpacity(0.5),
+                    color: AppTheme.safeGreen.withValues(alpha: 0.5),
                     blurRadius: 8,
                     spreadRadius: 2,
                   ),
@@ -492,7 +492,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
               child: Text(
                 DateTime.now().toString().split(' ')[0],
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: Colors.white.withValues(alpha: 0.6),
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
@@ -513,13 +513,13 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    riskColor.withOpacity(0.1),
+                    riskColor.withValues(alpha: 0.1),
                     AppTheme.cardDark,
                   ],
                 ),
                 border: Border(
                   bottom: BorderSide(
-                    color: Colors.white.withOpacity(0.1),
+                    color: Colors.white.withValues(alpha: 0.1),
                     width: 1,
                   ),
                 ),
@@ -529,7 +529,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                   Text(
                     'REAL-TIME ANALYSIS',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.5,
@@ -551,7 +551,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: riskColor.withOpacity(0.3 - (_pulseController.value * 0.2)),
+                                color: riskColor.withValues(alpha: 0.3 - (_pulseController.value * 0.2)),
                                 width: 2,
                               ),
                             ),
@@ -566,8 +566,8 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                           shape: BoxShape.circle,
                           gradient: RadialGradient(
                             colors: [
-                              riskColor.withOpacity(0.3),
-                              riskColor.withOpacity(0.1),
+                              riskColor.withValues(alpha: 0.3),
+                              riskColor.withValues(alpha: 0.1),
                               Colors.transparent,
                             ],
                           ),
@@ -594,7 +594,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                               Text(
                                 'RISK LEVEL',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: Colors.white.withValues(alpha: 0.6),
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
                                   letterSpacing: 1,
@@ -612,9 +612,9 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                     decoration: BoxDecoration(
-                      color: riskColor.withOpacity(0.15),
+                      color: riskColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: riskColor.withOpacity(0.5)),
+                      border: Border.all(color: riskColor.withValues(alpha: 0.5)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -680,8 +680,8 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                 margin: const EdgeInsets.all(20),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppTheme.safeGreen.withOpacity(0.15),
-                  border: Border.all(color: AppTheme.safeGreen.withOpacity(0.5)),
+                  color: AppTheme.safeGreen.withValues(alpha: 0.15),
+                  border: Border.all(color: AppTheme.safeGreen.withValues(alpha: 0.5)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -710,12 +710,12 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                   color: (_lastCloudSyncOk == true
                           ? AppTheme.safeGreen
                           : AppTheme.warningAmber)
-                      .withOpacity(0.12),
+                      .withValues(alpha: 0.12),
                   border: Border.all(
                     color: (_lastCloudSyncOk == true
                             ? AppTheme.safeGreen
                             : AppTheme.warningAmber)
-                        .withOpacity(0.4),
+                        .withValues(alpha: 0.4),
                   ),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -734,7 +734,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                         _cloudSyncMessage!,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.85),
+                          color: Colors.white.withValues(alpha: 0.85),
                         ),
                       ),
                     ),
@@ -750,7 +750,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                   Text(
                     'ASSESSMENT PARAMETERS',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.5,
@@ -838,7 +838,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                     decoration: BoxDecoration(
                       color: AppTheme.cardDark,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.white.withOpacity(0.1)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -860,7 +860,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                         ),
                         Text(
                           _wearableStatusMessage,
-                          style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
                         ),
                         const SizedBox(height: 10),
                         SizedBox(
@@ -959,7 +959,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                         color: AppTheme.cardDark,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: _getRiskColor(_advancedAnalysis!.crisisPrediction.riskScore100).withOpacity(0.4),
+                          color: _getRiskColor(_advancedAnalysis!.crisisPrediction.riskScore100).withValues(alpha: 0.4),
                         ),
                       ),
                       child: Column(
@@ -980,17 +980,17 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                           const SizedBox(height: 10),
                           Text(
                             'Recommended intervention: ${_advancedAnalysis!.interventionDecision.title}',
-                            style: TextStyle(color: Colors.white.withOpacity(0.9), fontSize: 13),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             _advancedAnalysis!.interventionDecision.rationale,
-                            style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
                           ),
                           const SizedBox(height: 14),
                           Text(
                             'Explainable factors (SHAP-style)',
-                            style: TextStyle(color: Colors.white.withOpacity(0.8), fontWeight: FontWeight.w600),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 8),
                           ..._advancedAnalysis!.explainability.take(3).map(
@@ -1002,7 +1002,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                                         child: Text(
                                           factor.factor,
                                           style: TextStyle(
-                                            color: Colors.white.withOpacity(0.7),
+                                            color: Colors.white.withValues(alpha: 0.7),
                                             fontSize: 12,
                                           ),
                                         ),
@@ -1024,7 +1024,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryIndigo.withOpacity(0.12),
+                              color: AppTheme.primaryIndigo.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Column(
@@ -1037,12 +1037,12 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                                 const SizedBox(height: 6),
                                 Text(
                                   _advancedAnalysis!.companionResponse.message,
-                                  style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12),
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
                                   'CBT exercise: ${_advancedAnalysis!.companionResponse.cbtExercise}',
-                                  style: TextStyle(color: Colors.white.withOpacity(0.65), fontSize: 11),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11),
                                 ),
                               ],
                             ),
@@ -1059,7 +1059,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                       color: AppTheme.cardDark,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                     ),
                     child: Column(
@@ -1087,7 +1087,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                         Text(
                           'Optional supplementary information',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
+                            color: Colors.white.withValues(alpha: 0.4),
                             fontSize: 12,
                           ),
                         ),
@@ -1101,7 +1101,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                           decoration: InputDecoration(
                             hintText: 'Document any significant events, symptoms, or observations...',
                             hintStyle: TextStyle(
-                              color: Colors.white.withOpacity(0.3),
+                              color: Colors.white.withValues(alpha: 0.3),
                               fontSize: 13,
                             ),
                             filled: true,
@@ -1130,10 +1130,10 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppTheme.cardDark.withOpacity(0.5),
+        color: AppTheme.cardDark.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: color.withOpacity(0.3),
+          color: color.withValues(alpha: 0.3),
         ),
       ),
       child: Column(
@@ -1152,7 +1152,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               fontSize: 9,
               fontWeight: FontWeight.w600,
             ),
@@ -1184,7 +1184,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.white.withOpacity(0.1),
+          color: Colors.white.withValues(alpha: 0.1),
         ),
       ),
       child: Column(
@@ -1195,7 +1195,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
+                  color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
@@ -1221,7 +1221,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.4),
+                        color: Colors.white.withValues(alpha: 0.4),
                         fontSize: 11,
                       ),
                     ),
@@ -1232,10 +1232,10 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
+                  color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: color.withOpacity(0.3),
+                    color: color.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Text(
@@ -1257,7 +1257,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
               Container(
                 height: 8,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
+                  color: Colors.white.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -1268,14 +1268,14 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        color.withOpacity(0.6),
+                        color.withValues(alpha: 0.6),
                         color,
                       ],
                     ),
                     borderRadius: BorderRadius.circular(4),
                     boxShadow: [
                       BoxShadow(
-                        color: color.withOpacity(0.3),
+                        color: color.withValues(alpha: 0.3),
                         blurRadius: 4,
                         spreadRadius: 1,
                       ),
@@ -1293,7 +1293,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
               activeTrackColor: Colors.transparent,
               inactiveTrackColor: Colors.transparent,
               thumbColor: color,
-              overlayColor: color.withOpacity(0.2),
+              overlayColor: color.withValues(alpha: 0.2),
               trackHeight: 2,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
             ),
@@ -1311,7 +1311,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
+                color: color.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
@@ -1703,7 +1703,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
         onPressed: _isSubmitting ? null : _handlePrimaryAssessmentAction,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppTheme.primaryIndigo,
-          disabledBackgroundColor: AppTheme.primaryIndigo.withOpacity(0.5),
+          disabledBackgroundColor: AppTheme.primaryIndigo.withValues(alpha: 0.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),

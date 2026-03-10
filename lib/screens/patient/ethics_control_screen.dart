@@ -151,7 +151,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryIndigo.withOpacity(0.2),
+                      color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Icon(
@@ -170,7 +170,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                   Text(
                     'Control how your data is used and shared',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 14,
                     ),
                     textAlign: TextAlign.center,
@@ -248,8 +248,8 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppTheme.safeGreen.withOpacity(0.12),
-                  border: Border.all(color: AppTheme.safeGreen.withOpacity(0.35)),
+                  color: AppTheme.safeGreen.withValues(alpha: 0.12),
+                  border: Border.all(color: AppTheme.safeGreen.withValues(alpha: 0.35)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -264,7 +264,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
               decoration: BoxDecoration(
                 color: AppTheme.cardDark,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withOpacity(0.12)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,7 +374,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.all(16),
@@ -385,7 +385,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: AppTheme.primaryIndigo.withOpacity(0.2),
+              color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: AppTheme.primaryIndigo),
@@ -414,7 +414,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.safeGreen.withOpacity(0.2),
+                          color: AppTheme.safeGreen.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text(
@@ -433,7 +433,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                   description,
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.white.withOpacity(0.6),
+                    color: Colors.white.withValues(alpha: 0.6),
                   ),
                 ),
               ],
@@ -461,7 +461,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Material(
@@ -477,7 +477,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.2),
+                    color: color.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: isLoading
@@ -508,7 +508,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                         description,
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                         ),
                       ),
                     ],
@@ -516,7 +516,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
                 ),
                 Icon(
                   Icons.chevron_right,
-                  color: Colors.white.withOpacity(0.3),
+                  color: Colors.white.withValues(alpha: 0.3),
                 ),
               ],
             ),

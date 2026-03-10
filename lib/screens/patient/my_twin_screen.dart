@@ -204,7 +204,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                         Text(
                           'AI-powered mental health analysis',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 14,
                           ),
                         ),
@@ -256,12 +256,12 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          AppTheme.primaryIndigo.withOpacity(0.2),
-                          AppTheme.primaryIndigo.withOpacity(0.1),
+                          AppTheme.primaryIndigo.withValues(alpha: 0.2),
+                          AppTheme.primaryIndigo.withValues(alpha: 0.1),
                         ],
                       ),
                       border: Border.all(
-                        color: AppTheme.primaryIndigo.withOpacity(0.3),
+                        color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -296,7 +296,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.cardDark,
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -309,7 +309,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                             Text(
                               '📈 Trend',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
+                                color: Colors.white.withValues(alpha: 0.7),
                                 fontSize: 12,
                               ),
                             ),
@@ -334,7 +334,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                             Text(
                               '😊 Wellbeing',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
+                                color: Colors.white.withValues(alpha: 0.7),
                                 fontSize: 12,
                               ),
                             ),
@@ -371,7 +371,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                                 decoration: BoxDecoration(
                                   color: AppTheme.cardDark,
                                   border: Border.all(
-                                    color: Colors.white.withOpacity(0.1),
+                                    color: Colors.white.withValues(alpha: 0.1),
                                   ),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -403,7 +403,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                           decoration: BoxDecoration(
                             color: AppTheme.cardDark,
                             border: Border.all(
-                              color: Colors.white.withOpacity(0.1),
+                              color: Colors.white.withValues(alpha: 0.1),
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -423,7 +423,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                     decoration: BoxDecoration(
                       color: AppTheme.cardDark,
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -470,7 +470,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.7),
+              color: Colors.white.withValues(alpha: 0.7),
               fontSize: 14,
             ),
           ),
@@ -508,7 +508,7 @@ class RiskGaugePainter extends CustomPainter {
       center,
       radius,
       Paint()
-        ..color = Colors.white.withOpacity(0.05)
+        ..color = Colors.white.withValues(alpha: 0.05)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
@@ -535,7 +535,7 @@ class RiskGaugePainter extends CustomPainter {
       center,
       radius + 12,
       Paint()
-        ..color = Colors.white.withOpacity(0.1)
+        ..color = Colors.white.withValues(alpha: 0.1)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
@@ -566,7 +566,7 @@ class PredictionChartPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final gridPaint = Paint()
-      ..color = Colors.white.withOpacity(0.1)
+      ..color = Colors.white.withValues(alpha: 0.1)
       ..strokeWidth = 0.5;
 
     // Draw grid lines

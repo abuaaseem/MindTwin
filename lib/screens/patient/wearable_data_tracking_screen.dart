@@ -108,7 +108,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.favorite_rounded,
@@ -143,7 +143,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,7 +161,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
             'Your wearable device data helps your therapist track your health and optimize treatment. '
             'All data is real-time and uploaded immediately.',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 12,
             ),
           ),
@@ -246,7 +246,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,7 +271,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                         fontSize: 10,
                       ),
                     ),
@@ -281,7 +281,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.2),
+                  color: color.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -299,9 +299,9 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
           SliderTheme(
             data: SliderThemeData(
               activeTrackColor: color,
-              inactiveTrackColor: Colors.white.withOpacity(0.1),
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
               thumbColor: color,
-              overlayColor: color.withOpacity(0.3),
+              overlayColor: color.withValues(alpha: 0.3),
             ),
             child: Slider(
               value: value.toDouble(),
@@ -322,7 +322,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.indigo.withOpacity(0.3)),
+        border: Border.all(color: Colors.indigo.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,7 +347,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
                     Text(
                       'Hours of sleep last night',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                         fontSize: 10,
                       ),
                     ),
@@ -357,7 +357,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.indigo.withOpacity(0.2),
+                  color: Colors.indigo.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -375,9 +375,9 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
           SliderTheme(
             data: SliderThemeData(
               activeTrackColor: Colors.indigo,
-              inactiveTrackColor: Colors.white.withOpacity(0.1),
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
               thumbColor: Colors.indigo,
-              overlayColor: Colors.indigo.withOpacity(0.3),
+              overlayColor: Colors.indigo.withValues(alpha: 0.3),
             ),
             child: Slider(
               value: _sleepDuration,
@@ -415,7 +415,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: hrColor.withOpacity(0.3)),
+        border: Border.all(color: hrColor.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -451,7 +451,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: hrColor.withOpacity(0.2),
+                  color: hrColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -469,9 +469,9 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
           SliderTheme(
             data: SliderThemeData(
               activeTrackColor: hrColor,
-              inactiveTrackColor: Colors.white.withOpacity(0.1),
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
               thumbColor: hrColor,
-              overlayColor: hrColor.withOpacity(0.3),
+              overlayColor: hrColor.withValues(alpha: 0.3),
             ),
             child: Slider(
               value: _heartRate.toDouble(),
@@ -506,7 +506,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: activityColor.withOpacity(0.3)),
+        border: Border.all(color: activityColor.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -542,7 +542,7 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: activityColor.withOpacity(0.2),
+                  color: activityColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -560,9 +560,9 @@ class _WearableDataTrackingScreenState extends State<WearableDataTrackingScreen>
           SliderTheme(
             data: SliderThemeData(
               activeTrackColor: activityColor,
-              inactiveTrackColor: Colors.white.withOpacity(0.1),
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
               thumbColor: activityColor,
-              overlayColor: activityColor.withOpacity(0.3),
+              overlayColor: activityColor.withValues(alpha: 0.3),
             ),
             child: Slider(
               value: _steps.toDouble(),

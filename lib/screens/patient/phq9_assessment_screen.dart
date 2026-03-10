@@ -86,7 +86,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
             content: Text(
               'Assessment submitted: Score $score ($severity)',
             ),
-            backgroundColor: _getSeverityColor(severity).withOpacity(0.8),
+            backgroundColor: _getSeverityColor(severity).withValues(alpha: 0.8),
           ),
         );
 
@@ -134,7 +134,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.assessment_rounded,
@@ -179,7 +179,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +196,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
           Text(
             'Response Scale:\n0 = Not at all  •  1 = Several days  •  2 = More than half the days  •  3 = Nearly every day',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 12,
             ),
           ),
@@ -216,8 +216,8 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: _responses[index] > 0
-                  ? _getSeverityColor('moderate').withOpacity(0.3)
-                  : Colors.white.withOpacity(0.1),
+                  ? _getSeverityColor('moderate').withValues(alpha: 0.3)
+                  : Colors.white.withValues(alpha: 0.1),
               width: 1.5,
             ),
           ),
@@ -246,13 +246,13 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         decoration: BoxDecoration(
                           color: _responses[index] == val
-                              ? _getSeverityColor('moderate').withOpacity(0.3)
-                              : Colors.white.withOpacity(0.05),
+                              ? _getSeverityColor('moderate').withValues(alpha: 0.3)
+                              : Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: _responses[index] == val
                                 ? _getSeverityColor('moderate')
-                                : Colors.white.withOpacity(0.1),
+                                : Colors.white.withValues(alpha: 0.1),
                             width: _responses[index] == val ? 2 : 1,
                           ),
                         ),
@@ -262,7 +262,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
                           style: TextStyle(
                             color: _responses[index] == val
                                 ? Colors.white
-                                : Colors.white.withOpacity(0.5),
+                                : Colors.white.withValues(alpha: 0.5),
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -286,9 +286,9 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppTheme.primaryIndigo.withOpacity(0.1),
+            color: AppTheme.primaryIndigo.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppTheme.primaryIndigo.withOpacity(0.3)),
+            border: Border.all(color: AppTheme.primaryIndigo.withValues(alpha: 0.3)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -368,7 +368,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
               color: AppTheme.cardDark,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: _getSeverityColor(severity).withOpacity(0.3),
+                color: _getSeverityColor(severity).withValues(alpha: 0.3),
                 width: 1.5,
               ),
             ),
@@ -396,7 +396,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.blue.withOpacity(0.2),
+                              color: Colors.blue.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(
@@ -426,7 +426,7 @@ class _PHQ9AssessmentScreenState extends State<PHQ9AssessmentScreen> {
                   Text(
                     DateFormat('MMM dd, yyyy').format(date),
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                       fontSize: 11,
                     ),
                   ),

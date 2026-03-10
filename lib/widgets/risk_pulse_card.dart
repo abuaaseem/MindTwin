@@ -100,13 +100,13 @@ class _RiskPulseCardState extends State<RiskPulseCard>
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
                         colors: [
-                          riskColor.withOpacity(0.8),
-                          riskColor.withOpacity(0.3),
+                          riskColor.withValues(alpha: 0.8),
+                          riskColor.withValues(alpha: 0.3),
                         ],
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: riskColor.withOpacity(0.5),
+                          color: riskColor.withValues(alpha: 0.5),
                           blurRadius: 20,
                           spreadRadius: 5,
                         ),
@@ -128,7 +128,7 @@ class _RiskPulseCardState extends State<RiskPulseCard>
                             'RISK',
                             style: TextStyle(
                               fontSize: 10,
-                              color: Colors.white.withOpacity(0.7),
+                              color: Colors.white.withValues(alpha: 0.7),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -163,7 +163,7 @@ class _RiskPulseCardState extends State<RiskPulseCard>
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryIndigo.withOpacity(0.3),
+                            color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: const Text(
@@ -193,28 +193,28 @@ class _RiskPulseCardState extends State<RiskPulseCard>
                       Icon(
                         Icons.event_busy,
                         size: 16,
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         '${widget.patient.missedSessions} missed sessions',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.5),
+                          color: Colors.white.withValues(alpha: 0.5),
                         ),
                       ),
                       const SizedBox(width: 16),
                       Icon(
                         Icons.access_time,
                         size: 16,
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         _getLastCheckInText(),
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.5),
+                          color: Colors.white.withValues(alpha: 0.5),
                         ),
                       ),
                     ],
@@ -225,7 +225,7 @@ class _RiskPulseCardState extends State<RiskPulseCard>
             // Chevron
             Icon(
               Icons.chevron_right,
-              color: Colors.white.withOpacity(0.3),
+              color: Colors.white.withValues(alpha: 0.3),
             ),
           ],
         ),

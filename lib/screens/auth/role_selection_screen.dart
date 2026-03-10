@@ -17,7 +17,7 @@ class RoleSelectionScreen extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors: [
               AppTheme.backgroundDark,
-              AppTheme.backgroundDark.withOpacity(0.8),
+              AppTheme.backgroundDark.withValues(alpha: 0.8),
             ],
           ),
         ),
@@ -39,7 +39,7 @@ class RoleSelectionScreen extends StatelessWidget {
                     gradient: LinearGradient(
                       colors: [
                         AppTheme.primaryIndigo,
-                        AppTheme.primaryIndigo.withOpacity(0.7),
+                        AppTheme.primaryIndigo.withValues(alpha: 0.7),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(25),
@@ -65,7 +65,7 @@ class RoleSelectionScreen extends StatelessWidget {
                       Text(
                   'AI Digital Twin Mental Health Platform',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.7),
+                    color: Colors.white.withValues(alpha: 0.7),
                     fontSize: 16,
                   ),
                   textAlign: TextAlign.center,
@@ -128,10 +128,10 @@ class RoleSelectionScreen extends StatelessWidget {
                       Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
+                    color: Colors.white.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.1),
+                      color: Colors.white.withValues(alpha: 0.1),
                     ),
                   ),
                   child: Row(
@@ -146,7 +146,7 @@ class RoleSelectionScreen extends StatelessWidget {
                                 ? 'Patient app mode enabled (${AppConfig.modeLabel}). Therapist access is intentionally hidden.'
                                 : 'Therapist app mode enabled (${AppConfig.modeLabel}). Patient access is intentionally hidden.',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 12,
                           ),
                         ),
@@ -181,13 +181,13 @@ class RoleSelectionScreen extends StatelessWidget {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              color.withOpacity(0.2),
-              color.withOpacity(0.1),
+              color.withValues(alpha: 0.2),
+              color.withValues(alpha: 0.1),
             ],
           ),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: color.withOpacity(0.3),
+            color: color.withValues(alpha: 0.3),
             width: 2,
           ),
         ),
@@ -197,7 +197,7 @@ class RoleSelectionScreen extends StatelessWidget {
               width: 60,
               height: 60,
               decoration: BoxDecoration(
-                color: color.withOpacity(0.2),
+                color: color.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Center(
@@ -224,7 +224,7 @@ class RoleSelectionScreen extends StatelessWidget {
                   Text(
                     subtitle,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 14,
                     ),
                   ),

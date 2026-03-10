@@ -63,7 +63,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.trending_up_rounded,
@@ -117,10 +117,10 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -179,7 +179,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
       decoration: BoxDecoration(
         color: AppTheme.backgroundDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -198,7 +198,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               fontSize: 10,
               fontWeight: FontWeight.w600,
             ),
@@ -216,7 +216,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
           child: Text(
             'No patients assigned yet',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
             ),
           ),
         ),
@@ -276,12 +276,12 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: statusColor.withOpacity(0.3),
+          color: statusColor.withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -309,7 +309,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
                     Text(
                       patient['email'] as String,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                         fontSize: 11,
                       ),
                     ),
@@ -322,7 +322,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.2),
+                  color: statusColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: statusColor, width: 1.5),
                 ),
@@ -378,7 +378,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
                     Text(
                       'Response Rate',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.7),
+                        color: Colors.white.withValues(alpha: 0.7),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -399,7 +399,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
                   child: LinearProgressIndicator(
                     value: responsePercentage / 100,
                     minHeight: 6,
-                    backgroundColor: Colors.white.withOpacity(0.1),
+                    backgroundColor: Colors.white.withValues(alpha: 0.1),
                     valueColor: AlwaysStoppedAnimation<Color>(statusColor),
                   ),
                 ),
@@ -410,7 +410,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
               Text(
                 'Tracked for $weeksSince weeks',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.4),
+                  color: Colors.white.withValues(alpha: 0.4),
                   fontSize: 11,
                 ),
               ),
@@ -418,13 +418,13 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.05),
+                color: Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 'Awaiting baseline assessment or follow-up',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.5),
+                  color: Colors.white.withValues(alpha: 0.5),
                   fontSize: 12,
                 ),
               ),
@@ -442,7 +442,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
         color: AppTheme.backgroundDark,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: (color ?? Colors.white.withOpacity(0.2)),
+          color: (color ?? Colors.white.withValues(alpha: 0.2)),
           width: 1,
         ),
       ),
@@ -451,7 +451,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
           Text(
             label,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 10,
               fontWeight: FontWeight.w600,
             ),

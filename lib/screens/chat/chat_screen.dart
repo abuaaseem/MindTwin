@@ -118,7 +118,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     widget.isTherapist ? 'Therapist' : 'Patient',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withValues(alpha: 0.6),
                     ),
                   ),
                 ],
@@ -147,13 +147,13 @@ class _ChatScreenState extends State<ChatScreen> {
                           Container(
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryIndigo.withOpacity(0.1),
+                              color: AppTheme.primaryIndigo.withValues(alpha: 0.1),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               Icons.forum_rounded,
                               size: 48,
-                              color: AppTheme.primaryIndigo.withOpacity(0.6),
+                              color: AppTheme.primaryIndigo.withValues(alpha: 0.6),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -169,7 +169,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           Text(
                             'Send a message to begin',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.5),
+                              color: Colors.white.withValues(alpha: 0.5),
                               fontSize: 14,
                             ),
                           ),
@@ -200,11 +200,11 @@ class _ChatScreenState extends State<ChatScreen> {
             decoration: BoxDecoration(
               color: AppTheme.cardDark,
               border: Border(
-                top: BorderSide(color: Colors.white.withOpacity(0.1), width: 1),
+                top: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 1),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   blurRadius: 8,
                   offset: const Offset(0, -2),
                 ),
@@ -220,7 +220,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         color: AppTheme.backgroundDark,
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.1),
+                          color: Colors.white.withValues(alpha: 0.1),
                         ),
                       ),
                       child: TextField(
@@ -231,7 +231,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         decoration: InputDecoration(
                           hintText: 'Type a message...',
                           hintStyle: TextStyle(
-                            color: Colors.white.withOpacity(0.4),
+                            color: Colors.white.withValues(alpha: 0.4),
                           ),
                           border: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(
@@ -251,7 +251,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: AppTheme.primaryIndigo.withOpacity(0.3),
+                          color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -310,11 +310,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 border: isUser
                     ? null
                     : Border.all(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                       ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -340,8 +340,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         Icons.access_time_rounded,
                         size: 10,
                         color: isUser
-                            ? Colors.white.withOpacity(0.7)
-                            : Colors.white.withOpacity(0.5),
+                            ? Colors.white.withValues(alpha: 0.7)
+                            : Colors.white.withValues(alpha: 0.5),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -349,8 +349,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           color: isUser
-                              ? Colors.white.withOpacity(0.7)
-                              : Colors.white.withOpacity(0.5),
+                              ? Colors.white.withValues(alpha: 0.7)
+                              : Colors.white.withValues(alpha: 0.5),
                         ),
                       ),
                       if (isUser && isReadByRecipient) ...[
@@ -358,7 +358,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         Icon(
                           Icons.check_circle,
                           size: 12,
-                          color: Colors.white.withOpacity(0.8),
+                          color: Colors.white.withValues(alpha: 0.8),
                         ),
                       ],
                     ],

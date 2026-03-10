@@ -1,37 +1,81 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../models/patient.dart';
 import 'database_service.dart';
-import 'token_service.dart';
-import 'backend_api_service.dart';
 
 class AuthService {
   static final AuthService _instance = AuthService._internal();
-  
+
   factory AuthService() {
     return _instance;
   }
-  
+
   AuthService._internal();
-  
-  late SharedPreferences _prefs;
+
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final DatabaseService _dbService = DatabaseService();
-  final BackendApiService _backendApiService = BackendApiService();
-  String? _currentUserId;
+  late SharedPreferences _prefs;
   String? _currentRole;
-  
+  Map<String, dynamic>? _cachedUserData;
+  final Map<String, Map<String, dynamic>> _userCache = {};
+
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    _currentUserId = _prefs.getString('current_user_id');
-    _currentRole = _prefs.getString('current_role');
+    final user = _auth.currentUser;
+    if (user != null) {
+      try {
+        final doc = await _firestore.collection('users').doc(user.uid).get();
+        if (doc.exists) {
+          final data = doc.data()!;
+          _currentRole = data['role'] as String?;
+          _cachedUserData = _buildUserMap(user.uid, data);
+          _userCache[user.uid] = _cachedUserData!;
+        }
+      } catch (_) {
+        // Firestore offline — fall back to local cache
+        _currentRole = _prefs.getString('current_role');
+        final cached = _prefs.getString('cached_user_${user.uid}');
+        if (cached != null) {
+          _cachedUserData = jsonDecode(cached) as Map<String, dynamic>;
+        }
+      }
+    } else {
+      _currentRole = null;
+      _cachedUserData = null;
+    }
   }
-  
-  String? get currentUserId => _currentUserId;
+
+  String? get currentUserId => _auth.currentUser?.uid;
   String? get currentRole => _currentRole;
-  bool get isAuthenticated => _currentUserId != null;
-  
+  bool get isAuthenticated => _auth.currentUser != null;
+
+  Map<String, dynamic> _buildUserMap(String uid, Map<String, dynamic> data) {
+    return {
+      'id': uid,
+      'email': data['email'] ?? '',
+      'name': data['name'] ?? '',
+      'role': data['role'] ?? '',
+      'createdAt': _timestampToString(data['createdAt']),
+      'lastLogin': _timestampToString(data['lastLogin']),
+    };
+  }
+
+  String _timestampToString(dynamic value) {
+    if (value is Timestamp) return value.toDate().toIso8601String();
+    if (value is String) return value;
+    return DateTime.now().toIso8601String();
+  }
+
+  Future<void> _cacheLocally(String uid, Map<String, dynamic> userData) async {
+    await _prefs.setString('current_role', userData['role'] ?? '');
+    await _prefs.setString('cached_user_$uid', jsonEncode(userData));
+  }
+
   /// Signup with email and password
   Future<Map<String, dynamic>> signup({
     required String email,
@@ -42,210 +86,114 @@ class AuthService {
     List<String>? securityAnswers,
   }) async {
     try {
-      // Check if user already exists
-      final existingUser = _prefs.getString('user_$email');
-      if (existingUser != null) {
-        return {'success': false, 'message': 'User already exists'};
-      }
-      
-      // Hash password
-      final hashedPassword = sha256.convert(utf8.encode(password)).toString();
-      final userId = DateTime.now().millisecondsSinceEpoch.toString();
-      
-      // Create user data
-      final userData = {
-        'id': userId,
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final uid = credential.user!.uid;
+      final now = DateTime.now().toIso8601String();
+
+      final hashedAnswers = securityAnswers
+              ?.map((a) => sha256
+                  .convert(utf8.encode(a.toLowerCase().trim()))
+                  .toString())
+              .toList() ??
+          [];
+
+      // Save extra user data to Firestore
+      await _firestore.collection('users').doc(uid).set({
+        'name': name,
+        'email': email,
+        'role': role,
+        'createdAt': FieldValue.serverTimestamp(),
+        'lastLogin': FieldValue.serverTimestamp(),
+        'securityQuestions': securityQuestions ?? [],
+        'securityAnswers': hashedAnswers,
+      });
+
+      _currentRole = role;
+      _cachedUserData = {
+        'id': uid,
         'email': email,
         'name': name,
         'role': role,
-        'password': hashedPassword,
-        'createdAt': DateTime.now().toIso8601String(),
-        'lastLogin': DateTime.now().toIso8601String(),
-        'securityQuestions': securityQuestions ?? [],
-        'securityAnswers': securityAnswers?.map((a) => sha256.convert(utf8.encode(a.toLowerCase().trim())).toString()).toList() ?? [],
+        'createdAt': now,
+        'lastLogin': now,
       };
-      
-      // Save user
-      await _prefs.setString('user_$email', jsonEncode(userData));
+      _userCache[uid] = _cachedUserData!;
+      await _cacheLocally(uid, _cachedUserData!);
 
-      if (role == 'patient') {
-        await _backendApiService.registerRemotePatient(
-          email: email,
-          password: password,
-          name: name,
-        );
+      if (role == 'patient' && !kIsWeb) {
+        await _ensurePatientProfile(userId: uid, email: email, name: name);
       }
-      
-      // Set as current user
-      _currentUserId = userId;
-      _currentRole = role;
-      await _prefs.setString('current_user_id', _currentUserId!);
-      await _prefs.setString('current_role', _currentRole!);
-      
-      // Generate JWT token
-      final tokenService = TokenService();
-      final token = await tokenService.generateToken(
-        userId: userId,
-        userRole: role,
-        email: email,
-      );
 
-      if (role == 'patient') {
-        await _ensurePatientProfile(
-          userId: userId,
-          email: email,
-          name: name,
-        );
-      } else if (role == 'therapist') {
-        // Initialize therapist access (no therapist table needed)
-        // Therapists can access all patient data from local SQLite
-      }
-      
+      final token = await credential.user!.getIdToken();
       return {
         'success': true,
-        'userId': userId,
+        'userId': uid,
         'role': role,
         'token': token,
       };
+    } on FirebaseAuthException catch (e) {
+      return {'success': false, 'message': e.message ?? 'Signup failed'};
     } catch (e) {
       return {'success': false, 'message': 'Signup error: $e'};
     }
   }
-  
+
   /// Login with email and password
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
   }) async {
     try {
-      final userJson = _prefs.getString('user_$email');
-      if (userJson == null) {
-        final remote = await _backendApiService.loginRemote(
-          email: email,
-          password: password,
-        );
-
-        if (!(remote['success'] == true)) {
-          final recoveredUserId = DateTime.now().millisecondsSinceEpoch.toString();
-          final recoveredUser = {
-            'id': recoveredUserId,
-            'email': email,
-            'name': email.split('@').first,
-            'role': 'patient',
-            'password': sha256.convert(utf8.encode(password)).toString(),
-            'createdAt': DateTime.now().toIso8601String(),
-            'lastLogin': DateTime.now().toIso8601String(),
-            'securityQuestions': <String>[],
-            'securityAnswers': <String>[],
-          };
-
-          await _prefs.setString('user_$email', jsonEncode(recoveredUser));
-          _currentUserId = recoveredUserId;
-          _currentRole = 'patient';
-          await _prefs.setString('current_user_id', _currentUserId!);
-          await _prefs.setString('current_role', _currentRole!);
-
-          await _ensurePatientProfile(
-            userId: _currentUserId!,
-            email: email,
-            name: recoveredUser['name'] as String,
-          );
-
-          return {
-            'success': true,
-            'userId': _currentUserId,
-            'role': _currentRole,
-            'name': recoveredUser['name'],
-            'token': '',
-            'recoveredOffline': true,
-          };
-        }
-
-        final remoteUser = {
-          'id': (remote['userId'] ?? DateTime.now().millisecondsSinceEpoch.toString()).toString(),
-          'email': (remote['email'] ?? email).toString(),
-          'name': (remote['name'] ?? email.split('@').first).toString(),
-          'role': (remote['role'] ?? 'patient').toString(),
-          // local password hash cache to keep current login path consistent
-          'password': sha256.convert(utf8.encode(password)).toString(),
-          'createdAt': DateTime.now().toIso8601String(),
-          'lastLogin': DateTime.now().toIso8601String(),
-          'securityQuestions': <String>[],
-          'securityAnswers': <String>[],
-        };
-
-        await _prefs.setString('user_$email', jsonEncode(remoteUser));
-
-        _currentUserId = remoteUser['id'] as String;
-        _currentRole = remoteUser['role'] as String;
-        await _prefs.setString('current_user_id', _currentUserId!);
-        await _prefs.setString('current_role', _currentRole!);
-
-        if (_currentRole == 'patient') {
-          await _ensurePatientProfile(
-            userId: _currentUserId!,
-            email: email,
-            name: remoteUser['name'] as String,
-          );
-        }
-
-        return {
-          'success': true,
-          'userId': _currentUserId,
-          'role': _currentRole,
-          'name': remoteUser['name'],
-          'token': (remote['token'] ?? '').toString(),
-          'restoredFromBackend': true,
-        };
-      }
-      
-      final userData = jsonDecode(userJson) as Map<String, dynamic>;
-      final hashedPassword = sha256.convert(utf8.encode(password)).toString();
-      
-      if (userData['password'] != hashedPassword) {
-        return {'success': false, 'message': 'Invalid password'};
-      }
-      
-      // Update last login
-      userData['lastLogin'] = DateTime.now().toIso8601String();
-      await _prefs.setString('user_$email', jsonEncode(userData));
-      
-      // Set as current user
-      _currentUserId = userData['id'];
-      _currentRole = userData['role'];
-      await _prefs.setString('current_user_id', _currentUserId!);
-      await _prefs.setString('current_role', _currentRole!);
-      
-      // Generate JWT token
-      final tokenService = TokenService();
-      final token = await tokenService.generateToken(
-        userId: userData['id'] as String,
-        userRole: userData['role'] as String,
+      final credential = await _auth.signInWithEmailAndPassword(
         email: email,
+        password: password,
       );
+      final uid = credential.user!.uid;
 
-      if (userData['role'] == 'patient') {
+      final doc = await _firestore.collection('users').doc(uid).get();
+      final data = doc.data() ?? {};
+
+      _currentRole = (data['role'] as String?) ?? 'patient';
+      _cachedUserData = _buildUserMap(uid, {
+        'email': email,
+        'name': data['name'] ?? email.split('@').first,
+        'role': _currentRole,
+        ...data,
+      });
+      _userCache[uid] = _cachedUserData!;
+      await _cacheLocally(uid, _cachedUserData!);
+
+      // Update last login (non-blocking)
+      _firestore.collection('users').doc(uid).update({
+        'lastLogin': FieldValue.serverTimestamp(),
+      });
+
+      if (_currentRole == 'patient' && !kIsWeb) {
         await _ensurePatientProfile(
-          userId: userData['id'] as String,
+          userId: uid,
           email: email,
-          name: (userData['name'] ?? 'Patient').toString(),
+          name: _cachedUserData!['name'] as String,
         );
-      } else if (userData['role'] == 'therapist') {
-        // Therapist login - can access all patient data from local SQLite
       }
-      
+
+      final token = await credential.user!.getIdToken();
       return {
         'success': true,
-        'userId': _currentUserId,
+        'userId': uid,
         'role': _currentRole,
-        'name': userData['name'],
+        'name': _cachedUserData!['name'],
         'token': token,
       };
+    } on FirebaseAuthException catch (e) {
+      return {'success': false, 'message': e.message ?? 'Login failed'};
     } catch (e) {
       return {'success': false, 'message': 'Login error: $e'};
     }
   }
-  
+
   /// Logout
   Future<void> logout() async {
     final keys = _prefs.getKeys();
@@ -256,71 +204,43 @@ class AuthService {
         await _prefs.remove(key);
       }
     }
-    _currentUserId = null;
     _currentRole = null;
-    await _prefs.remove('current_user_id');
+    _cachedUserData = null;
     await _prefs.remove('current_role');
+    await _auth.signOut();
   }
-  
+
   /// Get current user data
   Map<String, dynamic>? getCurrentUser() {
-    if (_currentUserId == null) return null;
-    
-    // Search for user with this ID
-    final keys = _prefs.getKeys();
-    for (final key in keys) {
-      if (key.startsWith('user_')) {
-        final userJson = _prefs.getString(key);
-        if (userJson != null) {
-          final userData = jsonDecode(userJson) as Map<String, dynamic>;
-          if (userData['id'] == _currentUserId) {
-            return userData;
-          }
-        }
-      }
-    }
-    return null;
+    return _cachedUserData;
   }
 
   Map<String, dynamic>? getUserById(String userId) {
-    final keys = _prefs.getKeys();
-    for (final key in keys) {
-      if (!key.startsWith('user_')) continue;
-      final userJson = _prefs.getString(key);
-      if (userJson == null) continue;
-      final userData = jsonDecode(userJson) as Map<String, dynamic>;
-      if ((userData['id'] ?? '').toString() == userId) {
-        return userData;
-      }
-    }
-    return null;
+    return _userCache[userId];
   }
 
   List<Map<String, dynamic>> getUsersByRole(String role) {
-    final users = <Map<String, dynamic>>[];
-    final keys = _prefs.getKeys();
-    for (final key in keys) {
-      if (!key.startsWith('user_')) continue;
-      final userJson = _prefs.getString(key);
-      if (userJson == null) continue;
-      final userData = jsonDecode(userJson) as Map<String, dynamic>;
-      if (userData['role'] == role) {
-        users.add(userData);
-      }
-    }
-    return users;
+    return _userCache.values
+        .where((u) => u['role'] == role)
+        .toList();
   }
 
   Map<String, dynamic>? getFirstUserByRole(String role) {
     final users = getUsersByRole(role);
     return users.isNotEmpty ? users.first : null;
   }
-  
+
   /// Delete account
   Future<bool> deleteAccount(String email) async {
     try {
-      await _prefs.remove('user_$email');
-      await logout();
+      final user = _auth.currentUser;
+      if (user != null) {
+        await _firestore.collection('users').doc(user.uid).delete();
+        await user.delete();
+      }
+      _currentRole = null;
+      _cachedUserData = null;
+      await _prefs.remove('current_role');
       return true;
     } catch (e) {
       return false;
@@ -332,7 +252,6 @@ class AuthService {
     required String email,
     required String name,
   }) async {
-    // Browser demos use local auth state only; SQLite profile sync is skipped on web.
     if (kIsWeb) return;
 
     try {
@@ -383,22 +302,24 @@ class AuthService {
   /// Get security questions for password recovery
   Future<Map<String, dynamic>> getSecurityQuestions(String email) async {
     try {
-      final userJson = _prefs.getString('user_$email');
-      if (userJson == null) {
+      final query = await _firestore
+          .collection('users')
+          .where('email', isEqualTo: email)
+          .limit(1)
+          .get();
+
+      if (query.docs.isEmpty) {
         return {'success': false, 'message': 'Email not found'};
       }
 
-      final userData = jsonDecode(userJson) as Map<String, dynamic>;
-      final questions = userData['securityQuestions'] as List<dynamic>?;
+      final data = query.docs.first.data();
+      final questions = data['securityQuestions'] as List<dynamic>?;
 
       if (questions == null || questions.isEmpty) {
         return {'success': false, 'message': 'No security questions set for this account'};
       }
 
-      return {
-        'success': true,
-        'questions': questions,
-      };
+      return {'success': true, 'questions': questions};
     } catch (e) {
       return {'success': false, 'message': 'Error retrieving questions: $e'};
     }
@@ -410,20 +331,26 @@ class AuthService {
     required List<String> answers,
   }) async {
     try {
-      final userJson = _prefs.getString('user_$email');
-      if (userJson == null) {
+      final query = await _firestore
+          .collection('users')
+          .where('email', isEqualTo: email)
+          .limit(1)
+          .get();
+
+      if (query.docs.isEmpty) {
         return {'success': false, 'message': 'User not found'};
       }
 
-      final userData = jsonDecode(userJson) as Map<String, dynamic>;
-      final storedAnswers = List<String>.from(userData['securityAnswers'] ?? []);
+      final data = query.docs.first.data();
+      final storedAnswers = List<String>.from(data['securityAnswers'] ?? []);
 
       if (storedAnswers.isEmpty) {
         return {'success': false, 'message': 'No security answers configured'};
       }
 
-      // Hash provided answers and compare
-      final hashedAnswers = answers.map((a) => sha256.convert(utf8.encode(a.toLowerCase().trim())).toString()).toList();
+      final hashedAnswers = answers
+          .map((a) => sha256.convert(utf8.encode(a.toLowerCase().trim())).toString())
+          .toList();
 
       bool allMatch = true;
       for (int i = 0; i < storedAnswers.length && i < hashedAnswers.length; i++) {
@@ -433,36 +360,22 @@ class AuthService {
         }
       }
 
-      if (allMatch) {
-        return {'success': true};
-      } else {
-        return {'success': false, 'message': 'Incorrect answers'};
-      }
+      return allMatch
+          ? {'success': true}
+          : {'success': false, 'message': 'Incorrect answers'};
     } catch (e) {
       return {'success': false, 'message': 'Error verifying answers: $e'};
     }
   }
 
-  /// Reset password after security verification
+  /// Reset password via Firebase email link
   Future<Map<String, dynamic>> resetPassword({
     required String email,
     required String newPassword,
   }) async {
     try {
-      final userJson = _prefs.getString('user_$email');
-      if (userJson == null) {
-        return {'success': false, 'message': 'User not found'};
-      }
-
-      final userData = jsonDecode(userJson) as Map<String, dynamic>;
-      final hashedPassword = sha256.convert(utf8.encode(newPassword)).toString();
-
-      userData['password'] = hashedPassword;
-      userData['lastLogin'] = DateTime.now().toIso8601String();
-
-      await _prefs.setString('user_$email', jsonEncode(userData));
-
-      return {'success': true, 'message': 'Password reset successfully'};
+      await _auth.sendPasswordResetEmail(email: email);
+      return {'success': true, 'message': 'Password reset email sent. Check your inbox.'};
     } catch (e) {
       return {'success': false, 'message': 'Error resetting password: $e'};
     }

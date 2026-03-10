@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'core/config/app_config.dart';
 import 'core/theme/app_theme.dart';
 import 'screens/auth/role_selection_screen.dart';
@@ -15,7 +17,12 @@ import 'services/token_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
+  // Initialize Firebase
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   // Initialize services
   final authService = AuthService();
   await authService.init();

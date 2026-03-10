@@ -108,7 +108,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.2),
+                    color: Colors.red.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(Icons.notifications_active_rounded,
@@ -125,7 +125,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w400,
-                color: Colors.white.withOpacity(0.6),
+                color: Colors.white.withValues(alpha: 0.6),
               ),
             ),
             const SizedBox(height: 8),
@@ -139,8 +139,8 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: _getUnackedCount() > 0
-                      ? Colors.red.withOpacity(0.2)
-                      : Colors.green.withOpacity(0.2),
+                      ? Colors.red.withValues(alpha: 0.2)
+                      : Colors.green.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -188,7 +188,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Row(
         children: [
@@ -200,7 +200,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                   'Critical',
                   style: TextStyle(
                     fontSize: 10,
-                    color: Colors.white.withOpacity(0.5),
+                    color: Colors.white.withValues(alpha: 0.5),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -224,7 +224,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                   'High',
                   style: TextStyle(
                     fontSize: 10,
-                    color: Colors.white.withOpacity(0.5),
+                    color: Colors.white.withValues(alpha: 0.5),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -248,7 +248,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                   'Total',
                   style: TextStyle(
                     fontSize: 10,
-                    color: Colors.white.withOpacity(0.5),
+                    color: Colors.white.withValues(alpha: 0.5),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -304,9 +304,9 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.2) : Colors.white.withOpacity(0.05),
+          color: isSelected ? color.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.05),
           border: Border.all(
-            color: isSelected ? color : Colors.white.withOpacity(0.1),
+            color: isSelected ? color : Colors.white.withValues(alpha: 0.1),
           ),
           borderRadius: BorderRadius.circular(20),
         ),
@@ -315,7 +315,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
           style: TextStyle(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected ? color : Colors.white.withOpacity(0.6),
+            color: isSelected ? color : Colors.white.withValues(alpha: 0.6),
           ),
         ),
       ),
@@ -349,7 +349,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
           Text(
             'Real-time monitoring is active',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               fontSize: 12,
             ),
           ),
@@ -396,11 +396,11 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: severityColor.withOpacity(0.3)),
+        border: Border.all(color: severityColor.withValues(alpha: 0.3)),
         boxShadow: [
           if (severity == 'critical')
             BoxShadow(
-              color: Colors.red.withOpacity(0.2),
+              color: Colors.red.withValues(alpha: 0.2),
               blurRadius: 8,
               spreadRadius: 0,
             ),
@@ -414,7 +414,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: severityColor.withOpacity(0.2),
+                  color: severityColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Icon(severityIcon, color: severityColor, size: 16),
@@ -436,7 +436,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                     Text(
                       'Patient ID: $patientId',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                         fontSize: 10,
                       ),
                     ),
@@ -450,7 +450,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.2),
+                    color: Colors.red.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -469,7 +469,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.05),
+              color: Colors.white.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
@@ -482,7 +482,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                         'Triggered Value',
                         style: TextStyle(
                           fontSize: 9,
-                          color: Colors.white.withOpacity(0.5),
+                          color: Colors.white.withValues(alpha: 0.5),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -501,7 +501,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 Container(
                   height: 30,
                   width: 1,
-                  color: Colors.white.withOpacity(0.1),
+                  color: Colors.white.withValues(alpha: 0.1),
                 ),
                 Expanded(
                   child: Center(
@@ -512,7 +512,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                           'Threshold',
                           style: TextStyle(
                             fontSize: 9,
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -532,7 +532,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 Container(
                   height: 30,
                   width: 1,
-                  color: Colors.white.withOpacity(0.1),
+                  color: Colors.white.withValues(alpha: 0.1),
                 ),
                 Expanded(
                   child: Center(
@@ -543,7 +543,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                           'Severity',
                           style: TextStyle(
                             fontSize: 9,
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -568,7 +568,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
             'Alert: ${_getAlertDescription(type)}',
             style: TextStyle(
               fontSize: 10,
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               height: 1.4,
             ),
           ),
@@ -580,7 +580,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 createdAt,
                 style: TextStyle(
                   fontSize: 9,
-                  color: Colors.white.withOpacity(0.4),
+                  color: Colors.white.withValues(alpha: 0.4),
                 ),
               ),
               if (!isAcknowledged)
@@ -609,9 +609,9 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.2),
+                    color: Colors.green.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.green.withOpacity(0.3)),
+                    border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
                   ),
                   child: Text(
                     '✓ Acknowledged',

@@ -163,7 +163,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: riskColor.withOpacity(0.2),
+                    color: riskColor.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: riskColor, width: 2),
                   ),
@@ -187,7 +187,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
                     child: CircularProgressIndicator(
                       value: riskScore,
                       strokeWidth: 12,
-                      backgroundColor: Colors.white.withOpacity(0.1),
+                      backgroundColor: Colors.white.withValues(alpha: 0.1),
                       valueColor: AlwaysStoppedAnimation(riskColor),
                     ),
                   ),
@@ -205,7 +205,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
             const SizedBox(height: 16),
             Text(
               'Last check-in: ${_formatDate(widget.patient.lastCheckIn)}',  
-              style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 13),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
             ),
           ],
         ),
@@ -263,7 +263,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: color ?? Colors.white.withOpacity(0.5)),
+          Icon(icon, size: 16, color: color ?? Colors.white.withValues(alpha: 0.5)),
           const SizedBox(width: 8),
           Text('$label:', style: const TextStyle(color: Colors.white70, fontSize: 13)),
           const SizedBox(width: 8),
@@ -377,7 +377,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
           child: Center(
             child: Text(
               'No check-in history yet',
-              style: TextStyle(color: Colors.white.withOpacity(0.5)),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.5)),
             ),
           ),
         ),
@@ -415,7 +415,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
       decoration: BoxDecoration(
         color: AppTheme.backgroundDark,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -439,7 +439,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'Mood: ${log.moodScore}/10 • Anxiety: ${log.anxietyLevel}/10 • Sleep: ${log.sleepHours}h',
-                  style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12),
                 ),
               ],
             ),

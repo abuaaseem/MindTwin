@@ -64,7 +64,7 @@ class _EngagementMonitoringDashboardState
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryIndigo.withOpacity(0.2),
+                color: AppTheme.primaryIndigo.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.people_outline_rounded,
@@ -116,10 +116,10 @@ class _EngagementMonitoringDashboardState
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -195,7 +195,7 @@ class _EngagementMonitoringDashboardState
       decoration: BoxDecoration(
         color: AppTheme.backgroundDark,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
@@ -214,7 +214,7 @@ class _EngagementMonitoringDashboardState
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               fontSize: 10,
               fontWeight: FontWeight.w600,
             ),
@@ -232,7 +232,7 @@ class _EngagementMonitoringDashboardState
           child: Text(
             'No patients assigned yet',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
             ),
           ),
         ),
@@ -309,12 +309,12 @@ class _EngagementMonitoringDashboardState
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: riskColor.withOpacity(0.3),
+          color: riskColor.withValues(alpha: 0.3),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -342,7 +342,7 @@ class _EngagementMonitoringDashboardState
                     Text(
                       patient['email'] as String,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                         fontSize: 11,
                       ),
                     ),
@@ -355,7 +355,7 @@ class _EngagementMonitoringDashboardState
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: riskColor.withOpacity(0.2),
+                  color: riskColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: riskColor, width: 1.5),
                 ),
@@ -385,7 +385,7 @@ class _EngagementMonitoringDashboardState
                       Text(
                         'Dropout Risk',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
+                          color: Colors.white.withValues(alpha: 0.7),
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -408,7 +408,7 @@ class _EngagementMonitoringDashboardState
                 child: LinearProgressIndicator(
                   value: dropoutRisk / 100,
                   minHeight: 8,
-                  backgroundColor: Colors.white.withOpacity(0.1),
+                  backgroundColor: Colors.white.withValues(alpha: 0.1),
                   valueColor: AlwaysStoppedAnimation<Color>(riskColor),
                 ),
               ),
@@ -467,7 +467,7 @@ class _EngagementMonitoringDashboardState
           Text(
             'Last calculated: just now',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.3),
+              color: Colors.white.withValues(alpha: 0.3),
               fontSize: 10,
             ),
           ),
@@ -485,9 +485,9 @@ class _EngagementMonitoringDashboardState
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
@@ -501,7 +501,7 @@ class _EngagementMonitoringDashboardState
                 Text(
                   label,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.4),
+                    color: Colors.white.withValues(alpha: 0.4),
                     fontSize: 8,
                     fontWeight: FontWeight.w600,
                   ),

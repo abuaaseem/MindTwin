@@ -38,7 +38,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
             end: Alignment.bottomCenter,
             colors: [
               AppTheme.backgroundDark,
-              AppTheme.backgroundDark.withOpacity(0.8),
+              AppTheme.backgroundDark.withValues(alpha: 0.8),
             ],
           ),
         ),
@@ -64,7 +64,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppTheme.riskRed.withOpacity(0.2),
+                    color: AppTheme.riskRed.withValues(alpha: 0.2),
                     border: Border.all(color: AppTheme.riskRed),
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -105,7 +105,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
         Text(
           'We\'ll verify your identity using security questions',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.6),
+            color: Colors.white.withValues(alpha: 0.6),
             fontSize: 14,
           ),
         ),
@@ -157,7 +157,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
         Text(
           'Verify your identity to reset password',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.6),
+            color: Colors.white.withValues(alpha: 0.6),
             fontSize: 14,
           ),
         ),
@@ -216,7 +216,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
         Text(
           'Choose a strong password for your account',
           style: TextStyle(
-            color: Colors.white.withOpacity(0.6),
+            color: Colors.white.withValues(alpha: 0.6),
             fontSize: 14,
           ),
         ),
@@ -269,7 +269,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
         shape: BoxShape.circle,
         color: isActive ? AppTheme.primaryIndigo : AppTheme.cardDark,
         border: Border.all(
-          color: isActive ? AppTheme.primaryIndigo : Colors.white.withOpacity(0.2),
+          color: isActive ? AppTheme.primaryIndigo : Colors.white.withValues(alpha: 0.2),
           width: 2,
         ),
       ),
@@ -277,7 +277,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
         child: Text(
           '$step',
           style: TextStyle(
-            color: isActive ? Colors.white : Colors.white.withOpacity(0.5),
+            color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.5),
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -288,7 +288,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
   Widget _buildConnector(bool isActive) {
     return Container(
       height: 2,
-      color: isActive ? AppTheme.primaryIndigo : Colors.white.withOpacity(0.2),
+      color: isActive ? AppTheme.primaryIndigo : Colors.white.withValues(alpha: 0.2),
     );
   }
 
@@ -317,17 +317,17 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+            hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.4)),
             prefixIcon: Icon(icon, color: AppTheme.primaryIndigo),
             filled: true,
             fillColor: AppTheme.cardDark,
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+              borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),

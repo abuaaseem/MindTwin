@@ -139,7 +139,7 @@ class _DashboardTabState extends State<DashboardTab> {
               Text(
                 'Crisis prediction, wearable trends, and intervention outcomes',
                 style: TextStyle(
-                  color: Colors.white.withOpacity(0.6),
+                  color: Colors.white.withValues(alpha: 0.6),
                   fontSize: 14,
                 ),
               ),
@@ -202,7 +202,7 @@ class _DashboardTabState extends State<DashboardTab> {
             decoration: BoxDecoration(
               color: AppTheme.cardDark,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.1)),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,7 +250,7 @@ class _DashboardTabState extends State<DashboardTab> {
               decoration: BoxDecoration(
                 color: AppTheme.cardDark,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,9 +292,9 @@ class _DashboardTabState extends State<DashboardTab> {
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: color.withOpacity(0.08),
+                        color: color.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: color.withOpacity(0.35)),
+                        border: Border.all(color: color.withValues(alpha: 0.35)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,37 +309,37 @@ class _DashboardTabState extends State<DashboardTab> {
                               ),
                               Text(
                                 (entry['created_at'] ?? '').toString().split('T').first,
-                                style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.55)),
+                                style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.55)),
                               ),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Risk ${score.toStringAsFixed(0)} - $state | Wellbeing ${wellbeing.toStringAsFixed(0)}%',
-                            style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.82)),
+                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.82)),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             'Mood ${mood.toStringAsFixed(1)} | Sleep ${sleep.toStringAsFixed(1)}h | Anxiety ${anxiety.toStringAsFixed(1)} | Energy ${energy.toStringAsFixed(1)}',
-                            style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.7)),
+                            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.7)),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'HR ${hr.toStringAsFixed(0)} bpm | Activity ${activity.toStringAsFixed(1)} | Screen ${screen.toStringAsFixed(1)}h',
-                            style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.7)),
+                            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.7)),
                           ),
                           if (intervention.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             Text(
                               'Intervention: $intervention',
-                              style: TextStyle(fontSize: 11, color: Colors.white.withOpacity(0.78)),
+                              style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.78)),
                             ),
                           ],
                           if (topFactors.isNotEmpty) ...[
                             const SizedBox(height: 4),
                             Text(
                               'Factors: $topFactors',
-                              style: TextStyle(fontSize: 10, color: Colors.white.withOpacity(0.62)),
+                              style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.62)),
                             ),
                           ],
                           if (notes.isNotEmpty) ...[
@@ -348,7 +348,7 @@ class _DashboardTabState extends State<DashboardTab> {
                               'Notes: $notes',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10, color: Colors.white.withOpacity(0.6)),
+                              style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.6)),
                             ),
                           ],
                         ],
@@ -440,7 +440,7 @@ class _DashboardTabState extends State<DashboardTab> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryIndigo.withOpacity(0.1),
+                            color: AppTheme.primaryIndigo.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -457,7 +457,7 @@ class _DashboardTabState extends State<DashboardTab> {
                             'Patterns:',
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.white.withOpacity(0.7),
+                              color: Colors.white.withValues(alpha: 0.7),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -494,8 +494,8 @@ class _DashboardTabState extends State<DashboardTab> {
                     color: AppTheme.cardDark,
                     border: Border.all(
                       color: alert.status == 'pending'
-                          ? AppTheme.riskRed.withOpacity(0.5)
-                          : Colors.white.withOpacity(0.1),
+                          ? AppTheme.riskRed.withValues(alpha: 0.5)
+                          : Colors.white.withValues(alpha: 0.1),
                     ),
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -520,7 +520,7 @@ class _DashboardTabState extends State<DashboardTab> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.riskRed.withOpacity(0.2),
+                              color: AppTheme.riskRed.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -539,7 +539,7 @@ class _DashboardTabState extends State<DashboardTab> {
                         'Patient: ${alert.patientName} (${alert.patientId})',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.7),
+                          color: Colors.white.withValues(alpha: 0.7),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -547,7 +547,7 @@ class _DashboardTabState extends State<DashboardTab> {
                         'Reported: ${alert.timestamp.toIso8601String().split('T')[0]}',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white.withOpacity(0.5),
+                          color: Colors.white.withValues(alpha: 0.5),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -562,7 +562,7 @@ class _DashboardTabState extends State<DashboardTab> {
                                   acknowledgedBy: 'therapist',
                                 );
                                 await _loadMetrics();
-                                if (!mounted) return;
+                                if (!context.mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text('✅ Alert marked as resolved'),
@@ -616,7 +616,7 @@ class _DashboardTabState extends State<DashboardTab> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: AppTheme.cardDark,
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(
@@ -624,7 +624,7 @@ class _DashboardTabState extends State<DashboardTab> {
                   Icon(
                     Icons.check_circle,
                     size: 48,
-                    color: AppTheme.safeGreen.withOpacity(0.5),
+                    color: AppTheme.safeGreen.withValues(alpha: 0.5),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -640,7 +640,7 @@ class _DashboardTabState extends State<DashboardTab> {
                     'No active crisis alerts',
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.white.withOpacity(0.5),
+                      color: Colors.white.withValues(alpha: 0.5),
                     ),
                   ),
                 ],
@@ -678,7 +678,7 @@ class _DashboardTabState extends State<DashboardTab> {
       decoration: BoxDecoration(
         color: AppTheme.cardDark,
         border: Border.all(
-          color: accentColor.withOpacity(0.3),
+          color: accentColor.withValues(alpha: 0.3),
         ),
         borderRadius: BorderRadius.circular(16),
       ),
@@ -697,7 +697,7 @@ class _DashboardTabState extends State<DashboardTab> {
             label,
             style: TextStyle(
               fontSize: 12,
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
             ),
           ),
           const SizedBox(height: 8),
@@ -722,9 +722,9 @@ class _DashboardTabState extends State<DashboardTab> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -736,7 +736,7 @@ class _DashboardTabState extends State<DashboardTab> {
           const SizedBox(height: 4),
           Text(
             label,
-            style: TextStyle(color: Colors.white.withOpacity(0.65), fontSize: 11),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11),
           ),
         ],
       ),

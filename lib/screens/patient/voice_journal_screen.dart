@@ -66,12 +66,14 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
         
         _startTimer();
       } else {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Microphone permission denied')),
         );
       }
     } catch (e) {
       print('Recording error: $e');
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error starting recording: $e')),
       );
@@ -99,6 +101,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
         
         _loadJournals();
         
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✅ Voice journal saved!'),
@@ -107,6 +110,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
         );
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
       );
@@ -118,6 +122,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
       final userId = _authService.currentUserId;
       if (userId != null) {
         final journals = await _dbService.getVoiceJournals(userId);
+        if (!mounted) return;
         setState(() => _journals = journals);
       }
     } catch (e) {
@@ -165,7 +170,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
                   Text(
                     'Share your thoughts and feelings',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withValues(alpha: 0.6),
                       fontSize: 14,
                     ),
                     textAlign: TextAlign.center,
@@ -191,9 +196,9 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
                         gradient: RadialGradient(
                           colors: [
                             (_isRecording ? AppTheme.riskRed : AppTheme.primaryIndigo)
-                                .withOpacity(0.8),
+                                .withValues(alpha: 0.8),
                             (_isRecording ? AppTheme.riskRed : AppTheme.primaryIndigo)
-                                .withOpacity(0.3),
+                                .withValues(alpha: 0.3),
                           ],
                         ),
                         boxShadow: [
@@ -201,7 +206,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
                             color: (_isRecording
                                     ? AppTheme.riskRed
                                     : AppTheme.primaryIndigo)
-                                .withOpacity(0.5),
+                                .withValues(alpha: 0.5),
                             blurRadius: 30,
                             spreadRadius: _isRecording ? 10 : 5,
                           ),
@@ -254,7 +259,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     decoration: BoxDecoration(
                       color: AppTheme.cardDark,
-                      border: Border.all(color: Colors.white.withOpacity(0.1)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.all(16),
@@ -281,7 +286,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
                             Text(
                               journal['date']?.toString().split('T')[0] ?? 'Unknown',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.6),
+                                color: Colors.white.withValues(alpha: 0.6),
                                 fontSize: 12,
                               ),
                             ),
@@ -298,7 +303,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
                         Text(
                           '⏱️ ${journal['duration'] ?? 0}s',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.5),
+                            color: Colors.white.withValues(alpha: 0.5),
                             fontSize: 11,
                           ),
                         ),
@@ -326,6 +331,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
       if (_playingId == journalId && _isPlaying) {
         // Stop playing
         await _audioPlayer.stop();
+        if (!mounted) return;
         setState(() {
           _isPlaying = false;
           _playingId = null;
@@ -334,6 +340,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
         // Play the file
         if (filePath.isNotEmpty && File(filePath).existsSync()) {
           await _audioPlayer.play(DeviceFileSource(filePath));
+          if (!mounted) return;
           setState(() {
             _isPlaying = true;
             _playingId = journalId;
@@ -348,12 +355,14 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
             }
           });
         } else {
+          if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Audio file not found')),
           );
         }
       }
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error playing audio: $e')),
       );

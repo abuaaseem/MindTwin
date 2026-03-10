@@ -32,13 +32,11 @@ class AppTheme {
       colorScheme: const ColorScheme.dark(
         primary: primaryIndigo,
         secondary: primaryIndigo,
-        surface: cardDark,
-        background: backgroundDark,
+        surface: backgroundDark,
         error: riskRed,
         onPrimary: Colors.white,
         onSecondary: Colors.white,
         onSurface: Colors.white,
-        onBackground: Colors.white,
         onError: Colors.white,
       ),
       
@@ -48,7 +46,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: Colors.white.withOpacity(0.1),
+            color: Colors.white.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -110,24 +108,24 @@ class AppTheme {
       
       sliderTheme: SliderThemeData(
         activeTrackColor: primaryIndigo,
-        inactiveTrackColor: Colors.white.withOpacity(0.2),
+        inactiveTrackColor: Colors.white.withValues(alpha: 0.2),
         thumbColor: primaryIndigo,
-        overlayColor: primaryIndigo.withOpacity(0.2),
+        overlayColor: primaryIndigo.withValues(alpha: 0.2),
         valueIndicatorColor: primaryIndigo,
       ),
       
       switchTheme: SwitchThemeData(
-        thumbColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
             return primaryIndigo;
           }
           return Colors.grey;
         }),
-        trackColor: MaterialStateProperty.resolveWith((states) {
-          if (states.contains(MaterialState.selected)) {
-            return primaryIndigo.withOpacity(0.5);
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return primaryIndigo.withValues(alpha: 0.5);
           }
-          return Colors.grey.withOpacity(0.3);
+          return Colors.grey.withValues(alpha: 0.3);
         }),
       ),
     );
@@ -146,12 +144,12 @@ class AppTheme {
       gradient: glassGradient,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(
-        color: Colors.white.withOpacity(0.2),
+        color: Colors.white.withValues(alpha: 0.2),
         width: 1,
       ),
       boxShadow: [
         BoxShadow(
-          color: Colors.black.withOpacity(0.3),
+          color: Colors.black.withValues(alpha: 0.3),
           blurRadius: 20,
           offset: const Offset(0, 10),
         ),
