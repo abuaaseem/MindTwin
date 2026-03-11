@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
 import '../../services/ml_analysis_service.dart' show MLAnalysisService, MentalHealthAnalysis;
+import '../../services/ml_risk_service.dart';
 
 class MyTwinScreen extends StatefulWidget {
   const MyTwinScreen({Key? key}) : super(key: key);
@@ -18,10 +20,12 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
   late final DatabaseService _dbService;
   late final AuthService _authService;
   late final MLAnalysisService _mlService;
+  late final MlRiskService _riskService;
   late Timer _updateTimer;
   
   // ML Analysis Results
   MentalHealthAnalysis? _analysis;
+  RiskPrediction? _riskPrediction;
   bool _isLoading = false;
   
   @override
@@ -30,6 +34,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
     _dbService = DatabaseService();
     _authService = AuthService();
     _mlService = MLAnalysisService();
+    _riskService = MlRiskService();
     _isLoading = true;
     _refreshAnalysis();
     _startRealtimeUpdates();
@@ -46,8 +51,38 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
       final userId = _authService.currentUserId;
       if (userId == null) return;
 
-      final patient = await _dbService.getPatient(userId);
-      final baseAnalysis = await _mlService.analyzePatientHealth(userId);
+      dynamic patient;
+      try {
+        patient = await _dbService.getPatient(userId);
+      } catch (_) {
+        patient = null;
+      }
+
+      var baseAnalysis = MentalHealthAnalysis(
+        riskScore: 0.5,
+        riskLevel: 'Moderate',
+        trendSlope: 0.0,
+        trendDirection: 'Stable',
+        prediction: const [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+        anomalyDetected: false,
+        anomalyDescription: 'No anomaly detected',
+        patterns: const [],
+        wellbeingIndex: 50,
+        recommendation: 'Continue daily check-ins to improve model confidence.',
+        detailedMetrics: const {'dataPoints': 0},
+      );
+      try {
+        baseAnalysis = await _mlService.analyzePatientHealth(userId);
+      } catch (_) {
+        // Keep web-safe fallback analysis when local DB is unavailable.
+      }
+
+      RiskPrediction riskPrediction = RiskPrediction.neutral;
+      try {
+        riskPrediction = await _riskService.predictRisk(userId);
+      } catch (_) {
+        riskPrediction = RiskPrediction.neutral;
+      }
       final prefs = await SharedPreferences.getInstance();
       final rawSnapshot = prefs.getString('last_assessment_$userId');
 
@@ -66,21 +101,24 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
       final hasSubmittedAssessment =
           patient != null ||
           snapshot != null ||
-          (baseAnalysis.detailedMetrics['dataPoints'] ?? 0) > 0;
+          (baseAnalysis.detailedMetrics['dataPoints'] ?? 0) > 0 ||
+          riskPrediction.keyFactors.isNotEmpty;
 
       if (!mounted) return;
 
       if (!hasSubmittedAssessment) {
         setState(() {
           _analysis = null;
+          _riskPrediction = null;
           _isLoading = false;
         });
         return;
       }
 
         final snapshotRisk = (snapshot?['riskScore'] as num?)?.toDouble();
+        final riskFromModel = (riskPrediction.riskScore / 100.0).clamp(0.0, 1.0);
         final syncedRiskScore = (patient?.currentRiskScore ??
-            ((snapshotRisk ?? (baseAnalysis.riskScore * 100)) / 100.0))
+          ((snapshotRisk ?? (riskFromModel * 100)) / 100.0))
           .clamp(0.0, 1.0);
 
       setState(() {
@@ -97,6 +135,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
           recommendation: baseAnalysis.recommendation,
           detailedMetrics: baseAnalysis.detailedMetrics,
         );
+        _riskPrediction = riskPrediction;
         _isLoading = false;
       });
     } catch (e) {
@@ -117,18 +156,105 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
   }
 
   Color _getRiskColor(String riskLevel) {
-    switch (riskLevel) {
-      case 'Critical':
+    switch (riskLevel.toLowerCase()) {
+      case 'critical':
+      case 'emergency':
         return AppTheme.riskRed;
-      case 'High':
+      case 'high':
+      case 'high risk':
         return Colors.orange;
-      case 'Moderate':
+      case 'moderate':
+      case 'monitor':
         return Colors.amber;
-      case 'Low':
+      case 'low':
+      case 'safe':
         return AppTheme.safeGreen;
       default:
         return Colors.white70;
     }
+  }
+
+  String _trendLabel(String trend) {
+    switch (trend.toLowerCase()) {
+      case 'improving':
+        return '↑ Improving';
+      case 'declining':
+      case 'worsening':
+        return '↓ Declining';
+      default:
+        return '→ Stable';
+    }
+  }
+
+  Widget _buildRiskPredictionChart(List<int> values) {
+    final safeValues = values.isEmpty ? const [50, 50, 50, 50, 50, 50, 50] : values;
+    final points = <FlSpot>[];
+    for (int i = 0; i < safeValues.length; i++) {
+      points.add(FlSpot(i.toDouble(), safeValues[i].toDouble()));
+    }
+
+    return SizedBox(
+      height: 170,
+      child: LineChart(
+        LineChartData(
+          minY: 0,
+          maxY: 100,
+          gridData: FlGridData(
+            show: true,
+            drawVerticalLine: false,
+            horizontalInterval: 25,
+            getDrawingHorizontalLine: (_) => FlLine(
+              color: Colors.white.withValues(alpha: 0.12),
+              strokeWidth: 1,
+            ),
+          ),
+          titlesData: FlTitlesData(
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                interval: 25,
+                reservedSize: 32,
+                getTitlesWidget: (value, _) => Text(
+                  value.toInt().toString(),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.55),
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                interval: 1,
+                getTitlesWidget: (value, _) => Text(
+                  'D${value.toInt() + 1}',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    fontSize: 10,
+                  ),
+                ),
+              ),
+            ),
+            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          ),
+          borderData: FlBorderData(
+            show: true,
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          lineBarsData: [
+            LineChartBarData(
+              isCurved: true,
+              spots: points,
+              color: AppTheme.primaryIndigo,
+              barWidth: 3,
+              dotData: FlDotData(show: true),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -140,6 +266,14 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
   @override
   Widget build(BuildContext context) {
     final analysis = _analysis;
+    final prediction = _riskPrediction;
+    final riskScore100 = prediction?.riskScore.toDouble() ?? ((analysis?.riskScore ?? 0.5) * 100);
+    final riskRatio = (riskScore100 / 100).clamp(0.0, 1.0);
+    final riskLevelLabel = prediction?.riskLevel ?? analysis?.riskLevel ?? 'moderate';
+    final trendText = _trendLabel(prediction?.trend ?? analysis?.trendDirection ?? 'stable');
+    final keyFactors = prediction?.keyFactors ?? const <String>[];
+    final predictionChartValues = prediction?.prediction7Days ??
+        (analysis?.prediction.map((e) => (e * 100).clamp(0, 100).round()).toList() ?? const <int>[]);
 
     return Scaffold(
       appBar: AppBar(
@@ -221,14 +355,14 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                         CustomPaint(
                           size: const Size(200, 200),
                           painter: RiskGaugePainter(
-                            riskValue: analysis.riskScore,
-                            wellbeing: analysis.wellbeingIndex / 100.0,
+                            riskValue: riskRatio,
+                            wellbeing: 1.0 - riskRatio,
                           ),
                         ),
                         Column(
                           children: [
                             Text(
-                              '${(analysis.riskScore * 100).toStringAsFixed(0)}%',
+                              '${riskScore100.toStringAsFixed(0)}%',
                               style: const TextStyle(
                                 fontSize: 48,
                                 fontWeight: FontWeight.bold,
@@ -236,9 +370,9 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                               ),
                             ),
                             Text(
-                              analysis.riskLevel,
+                              riskLevelLabel.toUpperCase(),
                               style: TextStyle(
-                                color: _getRiskColor(analysis.riskLevel),
+                                color: _getRiskColor(riskLevelLabel),
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -277,12 +411,22 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          analysis.recommendation,
+                          keyFactors.isNotEmpty
+                              ? 'Your ${keyFactors.first} is affecting your mood score'
+                              : analysis.recommendation,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 15,
                             color: Colors.white,
                             fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Model: ${prediction?.source ?? 'local_fallback'} • Confidence ${((prediction?.confidence ?? 0.5) * 100).toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            fontSize: 11,
                           ),
                         ),
                       ],
@@ -315,13 +459,13 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              analysis.trendDirection,
+                              trendText,
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: analysis.trendSlope < -0.02
+                                color: prediction?.trend == 'improving'
                                     ? AppTheme.safeGreen
-                                    : (analysis.trendSlope > 0.02
+                                    : (prediction?.trend == 'declining'
                                         ? AppTheme.riskRed
                                         : Colors.white70),
                               ),
@@ -340,7 +484,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              '${analysis.wellbeingIndex.toStringAsFixed(1)}%',
+                              '${(100 - riskScore100).toStringAsFixed(1)}%',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -389,7 +533,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                     ),
 
                   // 7-Day Prediction
-                  if (analysis.prediction.isNotEmpty)
+                  if (predictionChartValues.isNotEmpty)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -399,7 +543,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                         ),
                         const SizedBox(height: 16),
                         Container(
-                          height: 120,
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: AppTheme.cardDark,
                             border: Border.all(
@@ -407,11 +551,7 @@ class _MyTwinScreenState extends State<MyTwinScreen> {
                             ),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: CustomPaint(
-                            painter: PredictionChartPainter(
-                              values: analysis.prediction,
-                            ),
-                          ),
+                          child: _buildRiskPredictionChart(predictionChartValues),
                         ),
                         const SizedBox(height: 24),
                       ],

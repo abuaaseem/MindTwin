@@ -115,6 +115,19 @@ class _PatientsTabState extends State<PatientsTab> {
                 patients.sort(
                     (a, b) => b.currentRiskScore.compareTo(a.currentRiskScore));
 
+                // Build a sentiment lookup map so the itemBuilder can add
+                // emotion badges without extra per-patient Firestore queries.
+                final sentimentMap = <String, Map<String, dynamic>>{};
+                for (final doc in docs) {
+                  final d = doc.data();
+                  sentimentMap[doc.id] = {
+                    'emotion': d['latestSentimentEmotion'] as String?,
+                    'score':   (d['latestSentimentScore'] as num?)?.toInt(),
+                    'crisis':  d['latestCrisisKeywords']  as bool? ?? false,
+                    'label':   d['latestSentimentLabel']  as String?,
+                  };
+                }
+
                 if (patients.isEmpty) {
                   return _buildEmptyState(therapistUid);
                 }
@@ -122,10 +135,20 @@ class _PatientsTabState extends State<PatientsTab> {
                 return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                   itemCount: patients.length,
-                  itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: RiskPulseCard(patient: patients[index]),
-                  ),
+                  itemBuilder: (context, index) {
+                    final patient  = patients[index];
+                    final sentiment = sentimentMap[patient.id] ?? {};
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          RiskPulseCard(patient: patient),
+                          _buildSentimentBadge(sentiment),
+                        ],
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -188,6 +211,103 @@ class _PatientsTabState extends State<PatientsTab> {
       ),
     );
   }
+
+  // ── Sentiment badge helpers ──────────────────────────────────────────────
+
+  /// Returns a badge strip showing emotion, sentiment score, and crisis alert
+  /// beneath each patient card. Returns [SizedBox.shrink] when no sentiment
+  /// data has been collected for the patient yet.
+  Widget _buildSentimentBadge(Map<String, dynamic> sentiment) {
+    final emotion = sentiment['emotion'] as String?;
+    final score   = sentiment['score']   as int?;
+    final crisis  = sentiment['crisis']  as bool? ?? false;
+
+    // Nothing to show yet
+    if (emotion == null && !crisis) return const SizedBox.shrink();
+
+    // Score-based colour: green > 60, yellow 40-60, red < 40
+    Color scoreColor = Colors.grey;
+    if (score != null) {
+      if (score > 60)      scoreColor = const Color(0xFF22c55e);
+      else if (score >= 40) scoreColor = const Color(0xFFf59e0b);
+      else                  scoreColor = const Color(0xFFef4444);
+    }
+    final badgeColor = crisis ? const Color(0xFFef4444) : scoreColor;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color:  badgeColor.withOpacity(0.10),
+        borderRadius: const BorderRadius.only(
+          bottomLeft:  Radius.circular(12),
+          bottomRight: Radius.circular(12),
+        ),
+        border: Border.all(color: badgeColor.withOpacity(0.30)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Left side: crisis warning OR emotion emoji + label
+          if (crisis) ...[
+            const Icon(Icons.warning_amber_rounded,
+                color: Color(0xFFef4444), size: 15),
+            const SizedBox(width: 5),
+            const Text(
+              '⚠️ Crisis Keywords Detected',
+              style: TextStyle(
+                color: Color(0xFFef4444),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ] else if (emotion != null) ...[
+            Text(
+              '${_emotionEmoji(emotion)} ${_capitalise(emotion)}',
+              style: TextStyle(
+                color: scoreColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          // Right side: numeric score chip
+          if (score != null)
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: badgeColor.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Score: $score',
+                style: TextStyle(
+                  color: badgeColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _emotionEmoji(String? emotion) {
+    switch (emotion) {
+      case 'happy':   return '😊';
+      case 'sad':     return '😔';
+      case 'anxious': return '😰';
+      case 'angry':   return '😡';
+      case 'hopeful': return '🌟';
+      case 'fearful': return '😨';
+      default:        return '💭';
+    }
+  }
+
+  String _capitalise(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   Widget _buildErrorState(String error, String therapistUid) {
     return Center(

@@ -18,4 +18,9 @@ class AppConfig {
     if (isTherapistOnlyMode) return 'therapist';
     return 'unified';
   }
+
+  static const String geminiApiKey = 'AIzaSyA7OjTn8Am6hRWgrQ-aliN1NcdgTcPK3Z4';
+  static const String geminiModel = 'gemini-1.5-flash';
+  static const String geminiEndpoint =
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
 }

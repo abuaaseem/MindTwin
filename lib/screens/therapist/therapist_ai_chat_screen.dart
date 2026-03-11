@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/chat_service.dart';
-import '../../services/backend_api_service.dart';
+import '../../services/gemini_service.dart';
 
 class TherapistAIChatScreen extends StatefulWidget {
   final String therapistId;
@@ -21,62 +21,22 @@ class TherapistAIChatScreen extends StatefulWidget {
 }
 
 class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
-  late ChatService _chatService;
+  final GeminiService _geminiService = GeminiService();
   final TextEditingController _messageController = TextEditingController();
   final List<ChatMessage> _messages = [];
   bool _isLoading = false;
   String? _errorMessage;
-  Map<String, dynamic> _tokenStatus = {};
 
   @override
   void initState() {
     super.initState();
-    _initializeChat();
-  }
-
-  Future<void> _initializeChat() async {
-    _chatService = ChatService();
-    
-    try {
-      final apiService = BackendApiService();
-      final baseUrl = await apiService.autoDetectLanBackendUrl() ?? 'http://localhost:5000';
-      
-      await _chatService.initialize(
-        baseUrl: baseUrl,
-        userId: widget.therapistId,
-        userRole: 'therapist',
-      );
-
-      // Load token status
-      final status = await _chatService.getTokenStatus();
-      setState(() {
-        _tokenStatus = status;
-      });
-
-      // Load previous conversations
-      await _loadConversationHistory();
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Failed to initialize chat: $e';
-      });
-    }
-  }
-
-  Future<void> _loadConversationHistory() async {
-    try {
-      final conversations = await _chatService.getUserConversations();
-      if (conversations.isNotEmpty) {
-        final latestConv = conversations.first;
-        final history = await _chatService.getConversationHistory(latestConv['conversation_id']);
-        setState(() {
-          _messages.clear();
-          _messages.addAll(history);
-          _chatService.setConversationId(latestConv['conversation_id']);
-        });
-      }
-    } catch (e) {
-      print('Error loading conversation history: $e');
-    }
+    _messages.add(ChatMessage(
+      id: 'therapist_welcome_${DateTime.now().millisecondsSinceEpoch}',
+      role: 'assistant',
+      message:
+        'I am your AI clinical assistant. Ask about assessment, intervention strategy, risk interpretation, or session planning.',
+      timestamp: DateTime.now(),
+    ));
   }
 
   Future<void> _sendMessage() async {
@@ -98,33 +58,33 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
     _messageController.clear();
 
     try {
-      final result = await _chatService.sendMessage(
-        messageText,
-        context: {
-          'targetPatientId': widget.patientId,
-          'targetPatientName': widget.patientName,
-        },
+      final history = _messages
+        .where((m) => m.role == 'user' || m.role == 'assistant')
+        .map((m) => '${m.role}: ${m.message}')
+        .toList();
+
+      final aiText = await _geminiService.generateResponse(
+        systemPrompt:
+          'You are an AI clinical assistant helping therapists. '
+          'Provide evidence-based recommendations. Be concise and professional. '
+          'Keep responses under 150 words.',
+        userPrompt:
+          'Patient: ${widget.patientName} (${widget.patientId}). Therapist question: $messageText',
+        history: history.take(8).toList(),
+        maxWords: 150,
       );
 
-      if (result['success'] == true) {
-        // Add AI response to UI
-        setState(() {
-          _messages.add(ChatMessage(
-            id: DateTime.now().toString(),
-            role: 'assistant',
-            message: result['aiResponse'],
-            timestamp: DateTime.now(),
-          ));
-          _tokenStatus['remaining'] = result['remainingBudget'];
-        });
-      } else {
-        setState(() {
-          _errorMessage = result['error'] ?? 'Failed to get response';
-        });
-      }
+      setState(() {
+        _messages.add(ChatMessage(
+          id: DateTime.now().toString(),
+          role: 'assistant',
+          message: aiText,
+          timestamp: DateTime.now(),
+        ));
+      });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Error: $e';
+        _errorMessage = 'Clinical assistant is unavailable right now. Please try again shortly.';
       });
     } finally {
       setState(() {
@@ -148,51 +108,11 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
         title: Text('Clinical Assistant - ${widget.patientName}'),
         elevation: 2,
         actions: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Center(
-              child: Tooltip(
-                message: 'Daily Token Budget',
-                child: Text(
-                  'Budget: ${((_tokenStatus['dailyUsed'] as int?) ?? 0)}/${_tokenStatus['dailyBudget'] ?? 10000}',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
-          ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(
         children: [
-          // Token status bar
-          if (_tokenStatus.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: AppTheme.cardDark,
-              child: Row(
-                children: [
-                  Icon(Icons.electric_bolt, size: 16, color: Colors.blue[700]),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: ((_tokenStatus['dailyUsed'] as int?) ?? 0) / ((_tokenStatus['dailyBudget'] as int?) ?? 10000),
-                        minHeight: 4,
-                        backgroundColor: Colors.white24,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.blue[600]!),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${((_tokenStatus['percentageUsed'] as String?) ?? '0')}% used',
-                    style: TextStyle(fontSize: 12, color: Colors.blue[200]),
-                  ),
-                ],
-              ),
-            ),
-
           // Error message
           if (_errorMessage != null)
             Container(

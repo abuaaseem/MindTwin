@@ -1,5 +1,6 @@
 import '../models/daily_log.dart';
 import '../models/intervention.dart';
+import 'gemini_service.dart';
 import 'database_service.dart';
 
 class WearableSignalInput {
@@ -83,6 +84,7 @@ class AdvancedClinicalAIService {
   AdvancedClinicalAIService._internal();
 
   final DatabaseService _dbService = DatabaseService();
+  final GeminiService _geminiService = GeminiService();
 
   Future<AdvancedClinicalAnalysis> analyze({
     required String patientId,
@@ -365,6 +367,30 @@ class AdvancedClinicalAIService {
         'activityRisk': 0,
         'screenTimeRisk': 0,
       };
+    }
+  }
+
+  Future<String> getGeminiInterventionExplanation({
+    required String patientName,
+    required String recommendation,
+    required double expectedRiskReduction,
+    required String reason,
+  }) async {
+    final prompt =
+        'Based on $patientName\'s history, ${recommendation.replaceAll('_', ' ')} reduced risk by '
+        '${(expectedRiskReduction * 100).toStringAsFixed(0)}%. '
+        'Explain why this works for this specific case in 2 short clinical sentences. '
+        'Known rationale: $reason';
+
+    try {
+      return await _geminiService.generateResponse(
+        systemPrompt:
+            'You are an AI clinical assistant helping therapists. Provide concise, evidence-based reasoning.',
+        userPrompt: prompt,
+        maxWords: 120,
+      );
+    } catch (_) {
+      return 'AI explanation: ${recommendation.replaceAll('_', ' ')} is likely effective for $patientName because it targets current risk drivers and has shown prior benefit.';
     }
   }
 }

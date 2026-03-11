@@ -7,6 +7,7 @@ import '../../services/advanced_clinical_ai_service.dart';
 import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 import '../../services/ml_analysis_service.dart';
+import '../../services/ml_risk_service.dart';
 import '../../services/notification_service.dart';
 import '../../models/crisis_alert.dart';
 import '../chat/chat_screen.dart';
@@ -21,6 +22,7 @@ class DashboardTab extends StatefulWidget {
 class _DashboardTabState extends State<DashboardTab> {
   late final DatabaseService _dbService;
   late final MLAnalysisService _mlService;
+  late final MlRiskService _riskService;
   late final AdvancedClinicalAIService _advancedService;
   late final BackendApiService _backendApiService;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -36,6 +38,7 @@ class _DashboardTabState extends State<DashboardTab> {
   bool _remoteSyncEnabled = false;
   List<CrisisAlert> _recentAlerts = [];
   Map<String, dynamic> _patientAnalysis = {};
+  Map<String, RiskPrediction> _patientRiskPredictions = const {};
   final Set<String> _seenPendingAlertIds = <String>{};
   String? _firestoreError;
   StreamSubscription<QuerySnapshot>? _patientStreamSub;
@@ -46,6 +49,7 @@ class _DashboardTabState extends State<DashboardTab> {
     super.initState();
     _dbService = DatabaseService();
     _mlService = MLAnalysisService();
+    _riskService = MlRiskService();
     _advancedService = AdvancedClinicalAIService();
     _backendApiService = BackendApiService();
     _setupFirestoreStreams();
@@ -163,12 +167,29 @@ class _DashboardTabState extends State<DashboardTab> {
       }
 
       final analysisMap = <String, dynamic>{};
+      final predictionMap = <String, RiskPrediction>{};
       for (final patient in highRisk) {
         try {
           final analysis = await _mlService.analyzePatientHealth(patient.id);
           analysisMap[patient.id] = analysis;
         } catch (e) {
           debugPrint('Error analyzing patient ${patient.id}: $e');
+        }
+      }
+
+      final patientIds = <String>{
+        ...highRisk.map((p) => p.id),
+        ..._remoteEntries
+            .map((entry) => (entry['notes'] ?? '').toString())
+            .where((id) => id.isNotEmpty),
+      };
+
+      for (final id in patientIds.take(12)) {
+        try {
+          final prediction = await _riskService.predictRisk(id);
+          predictionMap[id] = prediction;
+        } catch (e) {
+          debugPrint('Error predicting 7-day risk for $id: $e');
         }
       }
 
@@ -205,6 +226,7 @@ class _DashboardTabState extends State<DashboardTab> {
           _remoteSyncEnabled = _backendApiService.isConfigured;
           _recentAlerts = pendingAlerts.take(5).toList();
           _patientAnalysis = analysisMap;
+          _patientRiskPredictions = predictionMap;
         });
       }
     } catch (e) {
@@ -487,6 +509,114 @@ class _DashboardTabState extends State<DashboardTab> {
               ),
             ),
           if (_remoteEntries.isNotEmpty) const SizedBox(height: 24),
+
+          if (_patientRiskPredictions.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.cardDark,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '7-Day Patient Risk Forecast',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  ..._patientRiskPredictions.entries.map((entry) {
+                    final patientId = entry.key;
+                    final prediction = entry.value;
+                    final day3 = prediction.prediction7Days.length >= 3
+                        ? prediction.prediction7Days[2]
+                        : prediction.riskScore;
+                    final worsening = prediction.trend == 'declining';
+                    final predictedHighIn3Days = day3 >= 65;
+                    final cardColor = prediction.riskLevel == 'critical'
+                        ? AppTheme.riskRed
+                        : (prediction.riskLevel == 'high'
+                            ? Colors.orange
+                            : (prediction.riskLevel == 'moderate'
+                                ? AppTheme.warningAmber
+                                : AppTheme.safeGreen));
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cardColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: cardColor.withValues(alpha: 0.35)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Patient ${patientId.substring(0, patientId.length > 8 ? 8 : patientId.length)}',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${prediction.riskScore}% ${prediction.riskLevel.toUpperCase()}',
+                                style: TextStyle(
+                                  color: cardColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '7-day: ${prediction.prediction7Days.join('  ')}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withValues(alpha: 0.75),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Trend: ${prediction.trend}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: worsening ? AppTheme.riskRed : AppTheme.safeGreen,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Model: ${prediction.source} • Confidence ${(prediction.confidence * 100).toStringAsFixed(0)}%',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white.withValues(alpha: 0.65),
+                            ),
+                          ),
+                          if (worsening || predictedHighIn3Days) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              '⚠️ Predicted High Risk in 3 days',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.riskRed,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          if (_patientRiskPredictions.isNotEmpty) const SizedBox(height: 24),
 
           // ML-Powered High-Risk Patient Analysis
           if (_patientAnalysis.isNotEmpty)

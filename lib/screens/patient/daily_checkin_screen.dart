@@ -16,6 +16,9 @@ import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 import '../../services/wearable_ble_service.dart';
 import '../../services/universal_watch_health_service.dart';
+import '../../services/ml_sentiment_service.dart';
+import '../../services/ml_anomaly_service.dart';
+import '../../services/ml_risk_service.dart';
 
 class DailyCheckInScreen extends StatefulWidget {
   const DailyCheckInScreen({Key? key}) : super(key: key);
@@ -57,6 +60,10 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
   String? _successMessage;
   String? _cloudSyncMessage;
   AdvancedClinicalAnalysis? _advancedAnalysis;
+  SentimentResult? _latestNoteSentiment;
+  AnomalyResult? _latestAnomaly;
+  RiskPrediction? _latestRiskPrediction;
+  DateTime? _latestMlUpdatedAt;
   
   // Real-time calculated metrics
   double get _calculatedRiskScore {
@@ -671,6 +678,8 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+                  _buildMlPipelinePanel(),
                 ],
               ),
             ),
@@ -1164,6 +1173,169 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
     );
   }
 
+  Widget _buildMlPipelinePanel() {
+    final sentiment = _latestNoteSentiment;
+    final anomaly = _latestAnomaly;
+    final risk = _latestRiskPrediction;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.psychology_alt, color: AppTheme.primaryIndigo, size: 18),
+              const SizedBox(width: 8),
+              const Text(
+                'ML Pipeline Status',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+              ),
+              const Spacer(),
+              Text(
+                _latestMlUpdatedAt == null
+                    ? 'Pending run'
+                    : 'Updated ${_latestMlUpdatedAt!.hour.toString().padLeft(2, '0')}:${_latestMlUpdatedAt!.minute.toString().padLeft(2, '0')}',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.55),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '1) Sentiment + NLP  2) Risk Forecast  3) Anomaly Detection',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildMlRow(
+            icon: Icons.chat_bubble_outline,
+            title: 'Sentiment Analysis',
+            value: sentiment == null
+                ? 'Runs on submit from clinical notes'
+                : '${sentiment.emotion.toUpperCase()} • Score ${sentiment.score} • ${sentiment.crisisKeywords ? 'crisis keywords' : 'no crisis keywords'}',
+            accent: sentiment?.crisisKeywords == true ? AppTheme.riskRed : AppTheme.safeGreen,
+          ),
+          const SizedBox(height: 8),
+          _buildMlRow(
+            icon: Icons.trending_up,
+            title: 'Risk Prediction (Next 7 Days)',
+            value: risk == null
+                ? 'Runs after check-in submission'
+                : '${risk.riskScore}% ${risk.riskLevel.toUpperCase()} • model ${risk.source} • confidence ${(risk.confidence * 100).toStringAsFixed(0)}%',
+            accent: risk == null
+                ? AppTheme.warningAmber
+                : _getRiskColor(risk.riskScore.toDouble()),
+          ),
+          if (risk != null) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: risk.prediction7Days
+                  .take(7)
+                  .toList()
+                  .asMap()
+                  .entries
+                  .map(
+                    (entry) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'D${entry.key + 1}: ${entry.value}%',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+          const SizedBox(height: 8),
+          _buildMlRow(
+            icon: Icons.warning_amber_rounded,
+            title: 'Anomaly Detection',
+            value: anomaly == null
+                ? 'Runs after check-in submission'
+                : anomaly.anomalyDetected
+                    ? '${anomaly.severity.toUpperCase()} ${anomaly.anomalyType} • ${anomaly.description}'
+                    : 'No anomaly detected in your latest trend',
+            accent: anomaly?.anomalyDetected == true ? AppTheme.warningAmber : AppTheme.safeGreen,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'NLP crisis monitoring remains active in Ally chat and alerts your therapist when needed.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.58),
+              fontSize: 11,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMlRow({
+    required IconData icon,
+    required String title,
+    required String value,
+    required Color accent,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 16, color: accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.78),
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildProfessionalMetric({
     required IconData icon,
     required String title,
@@ -1450,6 +1622,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
 
     try {
       final userId = _authService.currentUserId ?? 'demo-user-${DateTime.now().millisecondsSinceEpoch}';
+      String resolvedTherapistIdForAnomaly = '';
 
       // Create daily log with calculated metrics
       final log = DailyLog(
@@ -1480,7 +1653,17 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
 
       final effectiveRisk = advanced.crisisPrediction.riskScore100.toInt();
       final effectiveRiskValue = (effectiveRisk / 100).clamp(0.0, 1.0);
-      
+
+      // ML sentiment analysis on clinical notes (non-blocking — awaited here
+      // so the result is available for the Firestore write below)
+      SentimentResult? noteSentiment;
+      if (_notes.trim().isNotEmpty) {
+        noteSentiment = await MlSentimentService().analyzeSentiment(
+          _notes.trim(),
+          patientId: userId,
+        );
+      }
+
       // Save to database (skip on web)
       if (!kIsWeb) {
         try {
@@ -1582,6 +1765,7 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
               .get();
           resolvedTherapistId = userDoc.data()?['therapistId'] as String?;
         }
+        resolvedTherapistIdForAnomaly = resolvedTherapistId ?? '';
         await FirebaseFirestore.instance.collection('daily_logs').add({
           'patientId': userId,
           'therapistId': resolvedTherapistId ?? '',
@@ -1590,9 +1774,60 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
           'energyLevel': _energyLevel,
           'timestamp': FieldValue.serverTimestamp(),
           'wellbeingScore': _wellbeingScore,
+          // Sentiment fields — only present when notes were analysed
+          if (noteSentiment != null) ...{
+            'sentimentScore':   noteSentiment.score,
+            'sentimentEmotion': noteSentiment.emotion,
+            'sentimentLabel':   noteSentiment.sentiment,
+            'crisisKeywords':   noteSentiment.crisisKeywords,
+            'clinicalFlags':    noteSentiment.clinicalFlags,
+          },
         });
+        // Update the patient's user doc so the therapist dashboard shows
+        // the latest sentiment badge without an extra Firestore query.
+        if (noteSentiment != null) {
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(userId)
+              .update({
+            'latestSentimentEmotion': noteSentiment.emotion,
+            'latestSentimentScore':   noteSentiment.score,
+            'latestCrisisKeywords':   noteSentiment.crisisKeywords,
+            'latestSentimentLabel':   noteSentiment.sentiment,
+          });
+        }
       } catch (firestoreError) {
         debugPrint('Firestore daily_logs save failed: $firestoreError');
+      }
+
+      // Run anomaly detection after each submitted check-in.
+      AnomalyResult anomalyResult = AnomalyResult.none;
+      try {
+        anomalyResult = await MlAnomalyService().detectAnomaly(userId);
+        if (anomalyResult.anomalyDetected) {
+          final currentUser = _authService.getCurrentUser();
+          await FirebaseFirestore.instance.collection('anomalies').add({
+            'patientId': userId,
+            'patientName': (currentUser?['name'] ?? 'Patient').toString(),
+            'therapistId': resolvedTherapistIdForAnomaly,
+            'anomalyType': anomalyResult.anomalyType,
+            'severity': anomalyResult.severity,
+            'description': anomalyResult.description,
+            'recommendation': anomalyResult.recommendation,
+            'confidence': anomalyResult.confidence,
+            'timestamp': FieldValue.serverTimestamp(),
+            'dismissed': false,
+          });
+        }
+      } catch (anomalyError) {
+        debugPrint('Anomaly detection failed: $anomalyError');
+      }
+
+      RiskPrediction riskPrediction = RiskPrediction.neutral;
+      try {
+        riskPrediction = await MlRiskService().predictRisk(userId);
+      } catch (riskError) {
+        debugPrint('Risk prediction failed: $riskError');
       }
 
       await _backendApiService.addDailyLog(userId, {
@@ -1683,6 +1918,10 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
       if (mounted) {
         setState(() {
           _advancedAnalysis = advanced;
+          _latestNoteSentiment = noteSentiment;
+          _latestAnomaly = anomalyResult;
+          _latestRiskPrediction = riskPrediction;
+          _latestMlUpdatedAt = DateTime.now();
           _hasSubmittedAssessment = true;
           _successMessage = kIsWeb 
               ? 'Assessment completed! Clinical State: ${advanced.crisisPrediction.state} ($effectiveRisk%) [Web Demo Mode]'
@@ -1706,6 +1945,21 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
             });
           }
         });
+        // If ML analysis found crisis keywords in the notes, prompt the
+        // patient to notify their therapist immediately.
+        if (noteSentiment?.crisisKeywords == true && mounted) {
+          await _showCrisisKeywordDialog(userId);
+        }
+
+        if (anomalyResult.anomalyDetected && anomalyResult.severity == 'high' && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('We noticed an unusual pattern in your wellbeing. Your therapist has been notified. 💙'),
+              backgroundColor: AppTheme.warningAmber,
+              duration: Duration(seconds: 6),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -1718,6 +1972,82 @@ class _DailyCheckInScreenState extends State<DailyCheckInScreen> with SingleTick
             backgroundColor: AppTheme.riskRed,
           ),
         );
+      }
+    }
+  }
+
+  /// Shows a crisis-intervention dialog when ML detects concerning keywords
+  /// in the patient's clinical notes, and optionally creates a crisis alert.
+  Future<void> _showCrisisKeywordDialog(String userId) async {
+    if (!mounted) return;
+    final alertTherapist = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 26),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "We're here for you",
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'I noticed something concerning in what you shared.\n\n'
+          'Would you like me to alert your therapist? 🆘\n\n'
+          "You're not alone — help is available.",
+          style: TextStyle(fontSize: 14, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("No, I'm okay"),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.riskRed,
+            ),
+            icon: const Icon(Icons.emergency, size: 18),
+            label: const Text('Alert My Therapist'),
+          ),
+        ],
+      ),
+    );
+
+    if (alertTherapist == true && mounted) {
+      try {
+        final currentUser = _authService.getCurrentUser();
+        final patientName = (currentUser?['name'] as String?) ?? 'Patient';
+        final alert = CrisisAlert(
+          id: const Uuid().v4(),
+          patientId: userId,
+          patientName: patientName,
+          timestamp: DateTime.now(),
+          severity: 'high',
+          reason: 'Crisis keywords detected in patient clinical notes',
+          status: 'pending',
+        );
+        await _dbService.insertCrisisAlert(alert);
+        await _backendApiService.createCrisisAlert(userId, alert.toJson());
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                  'Your therapist has been alerted. Help is on the way. 💙'),
+              backgroundColor: Colors.orange,
+              duration: Duration(seconds: 4),
+            ),
+          );
+        }
+      } catch (e) {
+        debugPrint('Crisis alert from sentiment: $e');
       }
     }
   }

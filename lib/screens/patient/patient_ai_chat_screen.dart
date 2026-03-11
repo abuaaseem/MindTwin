@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/chat_service.dart';
-import '../../services/backend_api_service.dart';
+import '../../services/gemini_service.dart';
+import '../../services/ml_sentiment_service.dart';
+import 'safety_resources_screen.dart';
 
 class PatientAIChatScreen extends StatefulWidget {
   final String patientId;
@@ -19,72 +22,24 @@ class PatientAIChatScreen extends StatefulWidget {
 }
 
 class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
-  late ChatService _chatService;
+  final GeminiService _geminiService = GeminiService();
+  final MlSentimentService _mlSentimentService = MlSentimentService();
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final TextEditingController _messageController = TextEditingController();
   final List<ChatMessage> _messages = [];
   bool _isLoading = false;
   String? _errorMessage;
-  Map<String, dynamic> _tokenStatus = {};
 
   @override
   void initState() {
     super.initState();
-    _initializeChat();
-  }
-
-  Future<void> _initializeChat() async {
-    _chatService = ChatService();
-    
-    try {
-      final apiService = BackendApiService();
-      final baseUrl = await apiService.autoDetectLanBackendUrl() ?? 'http://localhost:5000';
-      
-      await _chatService.initialize(
-        baseUrl: baseUrl,
-        userId: widget.patientId,
-        userRole: 'patient',
-      );
-
-      // Load token status
-      final status = await _chatService.getTokenStatus();
-      setState(() {
-        _tokenStatus = status;
-      });
-
-      // Load previous conversations if exists
-      await _loadConversationHistory();
-    } catch (e) {
-      setState(() {
-        _errorMessage = 'Failed to initialize chat: $e';
-      });
-    }
-  }
-
-  Future<void> _loadConversationHistory() async {
-    try {
-      final conversations = await _chatService.getUserConversations();
-      if (conversations.isNotEmpty) {
-        final latestConv = conversations.first;
-        final history = await _chatService.getConversationHistory(latestConv['conversation_id']);
-        setState(() {
-          _messages.clear();
-          _messages.addAll(history);
-          _chatService.setConversationId(latestConv['conversation_id']);
-        });
-      } else {
-        // Add welcome message from Ally for new users
-        setState(() {
-          _messages.add(ChatMessage(
-            id: 'welcome_${DateTime.now().millisecondsSinceEpoch}',
-            role: 'assistant',
-            message: 'Hey there! I\'m Ally, your supportive friend. 💙\n\nI\'m here to listen whenever you need someone to talk to. Whether you want to share how you\'re feeling, need some encouragement, or just want to chat - I\'m here for you.\n\nHow are you doing today?',
-            timestamp: DateTime.now(),
-          ));
-        });
-      }
-    } catch (e) {
-      print('Error loading conversation history: $e');
-    }
+    _messages.add(ChatMessage(
+      id: 'welcome_${DateTime.now().millisecondsSinceEpoch}',
+      role: 'assistant',
+      message:
+          'Hey there! I\'m Ally, your supportive companion. I\'m here to listen and help you feel supported. How are you doing today?',
+      timestamp: DateTime.now(),
+    ));
   }
 
   Future<void> _sendMessage() async {
@@ -106,33 +61,138 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
     _messageController.clear();
 
     try {
-      final result = await _chatService.sendMessage(messageText);
+      final history = _messages
+          .where((m) => m.role == 'user' || m.role == 'assistant')
+          .map((m) => '${m.role}: ${m.message}')
+          .toList();
 
-      if (result['success'] == true) {
-        // Add AI response to UI
-        setState(() {
-          _messages.add(ChatMessage(
-            id: DateTime.now().toString(),
-            role: 'assistant',
-            message: result['aiResponse'],
-            timestamp: DateTime.now(),
-          ));
-          _tokenStatus['remaining'] = result['remainingBudget'];
-          _tokenStatus['percentageUsed'] = ((10000 - result['remainingBudget']) / 10000 * 100).toStringAsFixed(1);
-        });
-      } else {
-        setState(() {
-          _errorMessage = result['error'] ?? 'Failed to get response';
-        });
-      }
+      final aiText = await _geminiService.generateResponse(
+        systemPrompt:
+            'You are Ally, a compassionate AI mental health companion. '
+            'You are warm, supportive and professional. Never give medical advice. '
+            'Always encourage professional help for serious issues. '
+            'Keep responses under 100 words.',
+        userPrompt: messageText,
+        history: history.take(6).toList(),
+        maxWords: 100,
+      );
+
+      _runCrisisDetection(messageText);
+
+      setState(() {
+        _messages.add(ChatMessage(
+          id: DateTime.now().toString(),
+          role: 'assistant',
+          message: aiText,
+          timestamp: DateTime.now(),
+        ));
+      });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Error: $e';
+        _errorMessage = 'Ally is unavailable right now. Please try again in a moment.';
       });
     } finally {
       setState(() {
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _runCrisisDetection(String messageText) async {
+    try {
+      final history = _messages
+          .where((m) => m.role == 'user')
+          .map((m) => m.message)
+          .toList();
+      final recentHistory = history.length > 2
+          ? history.sublist(history.length - 2)
+          : history;
+
+      final result = await _mlSentimentService.detectCrisis(
+        messageText,
+        widget.patientId,
+        recentHistory,
+      );
+
+      if (!result.crisisDetected) return;
+
+      String therapistId = '';
+      try {
+        final userDoc = await _firestore.collection('users').doc(widget.patientId).get();
+        therapistId = (userDoc.data()?['therapistId'] ?? '').toString();
+      } catch (_) {}
+
+      await _firestore.collection('crisis_events').add({
+        'patientId': widget.patientId,
+        'patientName': widget.patientName,
+        'therapistId': therapistId,
+        'message': messageText,
+        'severity': result.severity,
+        'triggerLayer': result.triggerLayer,
+        'matchedPhrases': result.matchedPhrases,
+        'confidence': result.confidence,
+        'recommendedAction': result.recommendedAction,
+        'safetyPlan': result.safetyPlan,
+        'acknowledged': false,
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      if (result.severity == 'critical') {
+        final action = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppTheme.cardDark,
+            title: const Text('Immediate Support Needed 🆘'),
+            content: const Text(
+              "I'm really concerned about you right now. You're not alone. "
+              'Would you like me to connect you with your therapist immediately?\n\n'
+              'National Crisis Helpline: iCall 9152987821',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Open Safety Resources'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Connect Therapist'),
+              ),
+            ],
+          ),
+        );
+
+        if (!mounted) return;
+
+        if (action == true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Your therapist has been alerted immediately.'),
+              backgroundColor: AppTheme.riskRed,
+            ),
+          );
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SafetyResourcesScreen()),
+          );
+        }
+      } else if (result.severity == 'high') {
+        setState(() {
+          _messages.add(ChatMessage(
+            id: 'care_${DateTime.now().millisecondsSinceEpoch}',
+            role: 'assistant',
+            message:
+                'I hear how heavy this feels right now. I am here with you. '
+                'Let us take one small step together and bring in extra support from your therapist.',
+            timestamp: DateTime.now(),
+          ));
+        });
+      }
+    } catch (_) {
+      // Keep chat flow uninterrupted if crisis detection fails.
     }
   }
 
@@ -161,15 +221,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
         ),
         elevation: 2,
         actions: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Center(
-              child: Text(
-                'Budget: ${((_tokenStatus['dailyUsed'] as int?) ?? 0)}/${_tokenStatus['dailyBudget'] ?? 10000}',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ),
-          ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(

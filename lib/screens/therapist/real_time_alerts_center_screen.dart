@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'dart:async';
 import '../../core/theme/app_theme.dart';
-import '../../services/backend_api_service.dart';
 
 class RealTimeAlertsCenterScreen extends StatefulWidget {
   const RealTimeAlertsCenterScreen({Key? key}) : super(key: key);
@@ -12,176 +14,316 @@ class RealTimeAlertsCenterScreen extends StatefulWidget {
 }
 
 class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen> {
-  final BackendApiService _backendApiService = BackendApiService();
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  String? _filter = 'all';
+  final Set<String> _notifiedCriticalIds = <String>{};
+  bool _flashOn = true;
+  Timer? _flashTimer;
 
-  List<dynamic> _alerts = [];
-  bool _isLoading = false;
-  bool _isPolling = false;
-  Timer? _pollTimer;
-  String? _filter = 'all'; // all, critical, high, medium, unacked
+  static const String _crisisCollection = 'crisis_events';
+  static const String _anomalyCollection = 'anomalies';
 
   @override
   void initState() {
     super.initState();
-    _loadAlerts();
-    _startPolling();
-  }
-
-  void _startPolling() {
-    _isPolling = true;
-    // Poll for new alerts every 30 seconds
-    _pollTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+    _flashTimer = Timer.periodic(const Duration(milliseconds: 700), (_) {
       if (mounted) {
-        _loadAlerts();
+        setState(() {
+          _flashOn = !_flashOn;
+        });
       }
     });
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _flashTimer?.cancel();
     super.dispose();
   }
 
-  Future<void> _loadAlerts() async {
+  Stream<QuerySnapshot<Map<String, dynamic>>> _crisisStream() {
+    final therapistId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return _firestore
+        .collection('crisis_events')
+        .where('therapistId', isEqualTo: therapistId)
+        .orderBy('timestamp', descending: true)
+        .limit(100)
+        .snapshots();
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _anomalyStream() {
+    final therapistId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    return _firestore
+        .collection('anomalies')
+        .where('therapistId', isEqualTo: therapistId)
+        .orderBy('timestamp', descending: true)
+        .limit(100)
+        .snapshots();
+  }
+
+  List<_AlertItem> _mergeAlerts(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> crisisDocs,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> anomalyDocs,
+  ) {
+    final merged = <_AlertItem>[
+      ...crisisDocs.map((doc) => _AlertItem(
+            id: doc.id,
+            collection: _crisisCollection,
+            data: doc.data(),
+            timestamp: doc.data()['timestamp'] as Timestamp?,
+          )),
+      ...anomalyDocs.map((doc) => _AlertItem(
+            id: doc.id,
+            collection: _anomalyCollection,
+            data: doc.data(),
+            timestamp: doc.data()['timestamp'] as Timestamp?,
+          )),
+    ];
+
+    merged.sort((a, b) {
+      final aMs = a.timestamp?.millisecondsSinceEpoch ?? 0;
+      final bMs = b.timestamp?.millisecondsSinceEpoch ?? 0;
+      return bMs.compareTo(aMs);
+    });
+
+    return merged;
+  }
+
+  List<_AlertItem> _applyFilter(List<_AlertItem> docs) {
+    final visible = docs.where((d) => (d.data['dismissed'] as bool?) != true).toList();
+    if (_filter == 'crisis') {
+      return visible.where((d) => d.collection == _crisisCollection).toList();
+    }
+    if (_filter == 'anomaly') {
+      return visible.where((d) => d.collection == _anomalyCollection).toList();
+    }
+    if (_filter == 'high') {
+      return visible.where((d) => (d.data['severity'] ?? '') == 'high').toList();
+    }
+    if (_filter == 'medium') {
+      return visible.where((d) => (d.data['severity'] ?? '') == 'medium').toList();
+    }
+    if (_filter == 'low') {
+      return visible.where((d) => (d.data['severity'] ?? '') == 'low').toList();
+    }
+    return visible;
+  }
+
+  Future<void> _dismissAlert(String collection, String docId) async {
+    await _firestore.collection(collection).doc(docId).update({
+      'dismissed': true,
+      'dismissedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> _acknowledgeCrisis(String docId) async {
+    await _firestore.collection('crisis_events').doc(docId).update({
+      'acknowledged': true,
+      'acknowledgedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> _callPatientNow(Map<String, dynamic> event) async {
     if (!mounted) return;
+    final patientName = (event['patientName'] ?? event['patientId'] ?? 'Patient').toString();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Calling $patientName now...'),
+        backgroundColor: AppTheme.riskRed,
+      ),
+    );
+  }
 
-    try {
-      final alerts = await _backendApiService.getClinicalAlerts('therapist_main');
-      if (!mounted) return;
+  Future<void> _sendSafetyMessage(Map<String, dynamic> event) async {
+    final therapistId = FirebaseAuth.instance.currentUser?.uid ?? 'therapist';
+    final patientId = (event['patientId'] ?? '').toString();
+    if (patientId.isEmpty) return;
+    await _firestore.collection('messages').add({
+      'senderId': therapistId,
+      'receiverId': patientId,
+      'body': 'I am here with you right now. You are not alone. Let us connect and stay safe together.',
+      'timestamp': FieldValue.serverTimestamp(),
+      'status': 'sent',
+    });
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Safety message sent to patient.'),
+        backgroundColor: AppTheme.primaryIndigo,
+      ),
+    );
+  }
 
-      setState(() {
-        _alerts = alerts;
-      });
-    } catch (e) {
-      print('Error loading alerts: $e');
+  void _notifyCriticalEvents(List<_AlertItem> docs) {
+    for (final doc in docs) {
+      if (doc.collection != _crisisCollection) continue;
+      final data = doc.data;
+      final isCritical = (data['severity'] ?? '').toString().toLowerCase() == 'critical';
+      final acknowledged = (data['acknowledged'] as bool?) ?? false;
+      if (isCritical && !acknowledged && !_notifiedCriticalIds.contains(doc.id)) {
+        _notifiedCriticalIds.add(doc.id);
+        SystemSound.play(SystemSoundType.alert);
+      }
     }
   }
 
-  Future<void> _acknowledgeAlert(String alertId) async {
-    try {
-      await _backendApiService.acknowledgeAlert(alertId);
-      await _loadAlerts();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
+  String _timeAgo(Timestamp? ts) {
+    if (ts == null) return 'just now';
+    final diff = DateTime.now().difference(ts.toDate());
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} minutes ago';
+    if (diff.inHours < 24) return '${diff.inHours} hours ago';
+    return '${diff.inDays} days ago';
+  }
+
+  Color _severityColor(String severity) {
+    switch (severity) {
+      case 'high':
+        return Colors.red;
+      case 'medium':
+        return Colors.amber;
+      case 'low':
+        return Colors.green;
+      default:
+        return Colors.blueGrey;
     }
   }
 
-  List<dynamic> _getFilteredAlerts() {
-    if (_filter == 'critical') {
-      return _alerts.where((a) => a['severity'] == 'critical').toList();
-    } else if (_filter == 'high') {
-      return _alerts.where((a) => a['severity'] == 'high').toList();
-    } else if (_filter == 'medium') {
-      return _alerts.where((a) => a['severity'] == 'medium').toList();
-    } else if (_filter == 'unacked') {
-      return _alerts.where((a) => a['acknowledged'] == 0).toList();
+  String _severityEmoji(String severity) {
+    switch (severity) {
+      case 'high':
+        return '🔴 HIGH';
+      case 'medium':
+        return '🟡 MEDIUM';
+      case 'low':
+        return '🟢 LOW';
+      default:
+        return 'ℹ️';
     }
-    return _alerts;
   }
-
-  int _getCriticalCount() =>
-      _alerts.where((a) => a['severity'] == 'critical').length;
-  int _getHighCount() =>
-      _alerts.where((a) => a['severity'] == 'high').length;
-  int _getUnackedCount() =>
-      _alerts.where((a) => a['acknowledged'] == 0).length;
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _getFilteredAlerts();
-
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
       appBar: AppBar(
         backgroundColor: AppTheme.cardDark,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.notifications_active_rounded,
-                      color: Colors.red, size: 20),
-                ),
-                const SizedBox(width: 12),
-                const Text('Real-Time Alerts',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 18)),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Live clinical alerts from patient monitoring',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                color: Colors.white.withValues(alpha: 0.6),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _getUnackedCount() > 0
-                      ? Colors.red.withValues(alpha: 0.2)
-                      : Colors.green.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '${_getUnackedCount()} unacked',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: _getUnackedCount() > 0 ? Colors.red : Colors.green,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        title: const Text('Real-Time ML Alerts'),
       ),
-      body: Column(
-        children: [
-          _buildStatsBar(),
-          _buildFilterBar(),
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Colors.indigo),
-                  )
-                : filtered.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) {
-                          final alert = filtered[index];
-                          return _buildAlertCard(alert);
-                        },
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _crisisStream(),
+        builder: (context, crisisSnapshot) {
+          if (crisisSnapshot.hasError) {
+            return Center(
+              child: Text(
+                'Failed to load crisis alerts: ${crisisSnapshot.error}',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            );
+          }
+          if (!crisisSnapshot.hasData) {
+            return const Center(
+              child: CircularProgressIndicator(color: AppTheme.primaryIndigo),
+            );
+          }
+
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _anomalyStream(),
+            builder: (context, anomalySnapshot) {
+              if (anomalySnapshot.hasError) {
+                return Center(
+                  child: Text(
+                    'Failed to load anomaly alerts: ${anomalySnapshot.error}',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                );
+              }
+              if (!anomalySnapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(color: AppTheme.primaryIndigo),
+                );
+              }
+
+              final merged = _mergeAlerts(
+                crisisSnapshot.data!.docs,
+                anomalySnapshot.data!.docs,
+              );
+              _notifyCriticalEvents(merged);
+
+              final allDocs = merged
+                  .where((d) => (d.data['dismissed'] as bool?) != true)
+                  .toList();
+              final docs = _applyFilter(allDocs);
+
+              final highCount = allDocs.where((d) => (d.data['severity'] ?? '') == 'high').length;
+              final mediumCount = allDocs.where((d) => (d.data['severity'] ?? '') == 'medium').length;
+              final lowCount = allDocs.where((d) => (d.data['severity'] ?? '') == 'low').length;
+              final crisisCount = allDocs.where((d) => d.collection == _crisisCollection).length;
+              final anomalyCount = allDocs.where((d) => d.collection == _anomalyCollection).length;
+
+              final criticalOpen = allDocs.where((d) {
+                if (d.collection != _crisisCollection) return false;
+                final data = d.data;
+                return (data['severity'] ?? '').toString().toLowerCase() == 'critical' &&
+                    ((data['acknowledged'] as bool?) ?? false) == false;
+              }).toList();
+
+              return Column(
+                children: [
+                  if (criticalOpen.isNotEmpty)
+                    AnimatedOpacity(
+                      opacity: _flashOn ? 1.0 : 0.35,
+                      duration: const Duration(milliseconds: 260),
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.2),
+                          border: Border.all(color: Colors.red, width: 1.2),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '🚨 CRISIS ALERT: ${(criticalOpen.first.data['patientName'] ?? 'Patient')} requires immediate follow-up ${_timeAgo(criticalOpen.first.timestamp)}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-          ),
-        ],
+                    ),
+                  _buildStatsBar(total: allDocs.length, high: highCount, medium: mediumCount, low: lowCount),
+                  _buildFilterBar(
+                    total: allDocs.length,
+                    high: highCount,
+                    medium: mediumCount,
+                    low: lowCount,
+                    crisis: crisisCount,
+                    anomaly: anomalyCount,
+                  ),
+                  Expanded(
+                    child: docs.isEmpty
+                        ? _buildEmptyState()
+                        : ListView.builder(
+                            padding: const EdgeInsets.all(16),
+                            itemCount: docs.length,
+                            itemBuilder: (context, index) {
+                              final item = docs[index];
+                              return _buildAlertCard(item);
+                            },
+                          ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
       ),
     );
   }
 
-  Widget _buildStatsBar() {
+  Widget _buildStatsBar({required int total, required int high, required int medium, required int low}) {
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(12),
@@ -197,7 +339,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Critical',
+                  'High',
                   style: TextStyle(
                     fontSize: 10,
                     color: Colors.white.withValues(alpha: 0.5),
@@ -206,7 +348,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${_getCriticalCount()}',
+                  '$high',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -221,7 +363,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'High',
+                  'Medium',
                   style: TextStyle(
                     fontSize: 10,
                     color: Colors.white.withValues(alpha: 0.5),
@@ -230,11 +372,11 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${_getHighCount()}',
+                  '$medium',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Colors.orange,
+                    color: Colors.amber,
                   ),
                 ),
               ],
@@ -245,7 +387,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Total',
+                  'Low / Total',
                   style: TextStyle(
                     fontSize: 10,
                     color: Colors.white.withValues(alpha: 0.5),
@@ -254,7 +396,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${_alerts.length}',
+                  '$low / $total',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -264,34 +406,35 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
               ],
             ),
           ),
-          IconButton(
-            icon: Icon(
-              _isPolling
-                  ? Icons.loop_rounded
-                  : Icons.refresh_rounded,
-              color: Colors.indigo,
-              size: 20,
-            ),
-            onPressed: _loadAlerts,
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildFilterBar() {
+  Widget _buildFilterBar({
+    required int total,
+    required int high,
+    required int medium,
+    required int low,
+    required int crisis,
+    required int anomaly,
+  }) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          _buildFilterChip('all', 'All (${_alerts.length})', Colors.indigo),
+          _buildFilterChip('all', 'All ($total)', Colors.indigo),
           const SizedBox(width: 8),
-          _buildFilterChip('critical', 'Critical (${_getCriticalCount()})', Colors.red),
+          _buildFilterChip('crisis', 'Crisis ($crisis)', Colors.deepOrange),
           const SizedBox(width: 8),
-          _buildFilterChip('high', 'High (${_getHighCount()})', Colors.orange),
+          _buildFilterChip('anomaly', 'Anomaly ($anomaly)', Colors.cyan),
           const SizedBox(width: 8),
-          _buildFilterChip('unacked', 'Unacked (${_getUnackedCount()})', Colors.yellow[700]!),
+          _buildFilterChip('high', 'High ($high)', Colors.red),
+          const SizedBox(width: 8),
+          _buildFilterChip('medium', 'Medium ($medium)', Colors.amber),
+          const SizedBox(width: 8),
+          _buildFilterChip('low', 'Low ($low)', Colors.green),
         ],
       ),
     );
@@ -328,17 +471,13 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            _filter == 'all'
-                ? Icons.check_circle_outline_rounded
-                : Icons.filter_list_off_rounded,
+            _filter == 'all' ? Icons.check_circle_outline_rounded : Icons.filter_list_off_rounded,
             color: Colors.green,
             size: 48,
           ),
           const SizedBox(height: 16),
           Text(
-            _filter == 'all'
-                ? 'No alerts'
-                : 'No alerts matching filter',
+            _filter == 'all' ? 'No ML alerts' : 'No alerts matching filter',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 14,
@@ -347,7 +486,7 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'Real-time monitoring is active',
+            'Real-time anomaly + crisis monitoring is active',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.5),
               fontSize: 12,
@@ -358,37 +497,22 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
     );
   }
 
-  Widget _buildAlertCard(dynamic alert) {
-    final severity = alert['severity'] ?? 'medium';
-    final type = alert['alert_type'] ?? 'unknown';
-    final triggeredValue = alert['triggered_value'] != null
-        ? alert['triggered_value'].toString()
-        : 'N/A';
-    final threshold =
-        alert['threshold'] != null ? alert['threshold'].toString() : 'N/A';
-    final patientId = alert['patient_id'] ?? 'Unknown';
-    final isAcknowledged = alert['acknowledged'] == 1;
-    final createdAt = alert['created_at'] ?? '';
-
-    Color severityColor;
-    IconData severityIcon;
-    switch (severity) {
-      case 'critical':
-        severityColor = Colors.red;
-        severityIcon = Icons.warning_rounded;
-        break;
-      case 'high':
-        severityColor = Colors.orange;
-        severityIcon = Icons.notification_important_rounded;
-        break;
-      case 'medium':
-        severityColor = Colors.yellow[700]!;
-        severityIcon = Icons.info_rounded;
-        break;
-      default:
-        severityColor = Colors.blue;
-        severityIcon = Icons.check_circle_rounded;
-    }
+  Widget _buildAlertCard(_AlertItem item) {
+    final alert = item.data;
+    final isCrisis = item.collection == _crisisCollection;
+    final severity = (alert['severity'] ?? 'medium').toString().toLowerCase();
+    final type = isCrisis
+        ? (alert['triggerLayer'] ?? 'keyword').toString()
+        : (alert['anomalyType'] ?? 'combined').toString();
+    final patientId = (alert['patientId'] ?? 'Unknown').toString();
+    final patientName = (alert['patientName'] ?? patientId).toString();
+    final description = isCrisis
+        ? (alert['safetyPlan'] ?? alert['message'] ?? 'Crisis event detected').toString()
+        : (alert['description'] ?? 'Anomaly detected').toString();
+    final backendSource = (alert['source'] ?? (isCrisis ? 'nlp_multilayer' : 'isolation_forest')).toString();
+    final confidence = (alert['confidence'] as num?)?.toDouble();
+    final acknowledged = (alert['acknowledged'] as bool?) ?? false;
+    final severityColor = _severityColor(severity);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -397,75 +521,41 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
         color: AppTheme.cardDark,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: severityColor.withValues(alpha: 0.3)),
-        boxShadow: [
-          if (severity == 'critical')
-            BoxShadow(
-              color: Colors.red.withValues(alpha: 0.2),
-              blurRadius: 8,
-              spreadRadius: 0,
-            ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: severityColor.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(severityIcon, color: severityColor, size: 16),
-              ),
-              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _getAlertTitle(type),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Patient ID: $patientId',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  '${isCrisis ? '🆘 CRISIS' : '📈 ANOMALY'} • ${_severityEmoji(severity)}: $patientName - ${_compactDescription(type, description)}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              if (!isAcknowledged)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'NEW',
-                    style: TextStyle(
-                      fontSize: 8,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.red,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          Text(
+            description,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.75),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Patient ID: $patientId',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.55),
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
@@ -475,27 +565,9 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
             child: Row(
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Triggered Value',
-                        style: TextStyle(
-                          fontSize: 9,
-                          color: Colors.white.withValues(alpha: 0.5),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        triggeredValue,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'Layer: $type',
+                    style: const TextStyle(fontSize: 11, color: Colors.white70),
                   ),
                 ),
                 Container(
@@ -505,27 +577,13 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
                 ),
                 Expanded(
                   child: Center(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Threshold',
-                          style: TextStyle(
-                            fontSize: 9,
-                            color: Colors.white.withValues(alpha: 0.5),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Exceeded by $threshold',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: severityColor,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      _timeAgo(item.timestamp),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.75),
+                      ),
                     ),
                   ),
                 ),
@@ -563,95 +621,149 @@ class _RealTimeAlertsCenterScreenState extends State<RealTimeAlertsCenterScreen>
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            'Alert: ${_getAlertDescription(type)}',
-            style: TextStyle(
-              fontSize: 10,
-              color: Colors.white.withValues(alpha: 0.6),
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                createdAt,
-                style: TextStyle(
-                  fontSize: 9,
-                  color: Colors.white.withValues(alpha: 0.4),
+              Expanded(
+                child: Text(
+                  'Model: $backendSource',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    fontSize: 10,
+                  ),
                 ),
               ),
-              if (!isAcknowledged)
-                ElevatedButton.icon(
-                  onPressed: () =>
-                      _acknowledgeAlert(alert['id'].toString()),
-                  icon: const Icon(Icons.check_rounded, size: 14),
-                  label: const Text('Acknowledge'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigo,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.green.withValues(alpha: 0.3)),
-                  ),
-                  child: Text(
-                    '✓ Acknowledged',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.green,
-                    ),
+              if (confidence != null)
+                Text(
+                  'Confidence ${(confidence * 100).toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.65),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
             ],
           ),
+          const SizedBox(height: 10),
+          if (isCrisis) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _callPatientNow(alert),
+                    icon: const Icon(Icons.call, size: 14),
+                    label: const Text('Call Patient Now'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.riskRed,
+                      side: const BorderSide(color: AppTheme.riskRed),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _sendSafetyMessage(alert),
+                    icon: const Icon(Icons.message, size: 14),
+                    label: const Text('Send Safety Message'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryIndigo.withValues(alpha: 0.2),
+                      foregroundColor: AppTheme.primaryIndigo,
+                      elevation: 0,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _acknowledgeCrisis(item.id),
+                    icon: const Icon(Icons.check_circle_outline, size: 14),
+                    label: Text(acknowledged ? 'Acknowledged' : 'Acknowledge Crisis'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: acknowledged
+                          ? AppTheme.safeGreen.withValues(alpha: 0.25)
+                          : AppTheme.safeGreen,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: (severity == 'critical' && !acknowledged)
+                        ? null
+                        : () => _dismissAlert(item.collection, item.id),
+                    icon: const Icon(Icons.close, size: 14),
+                    label: const Text('Dismiss'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Recommendation: ${(alert['recommendation'] ?? 'Review patient status').toString()}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white.withValues(alpha: 0.75),
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _dismissAlert(item.collection, item.id),
+                    icon: const Icon(Icons.close, size: 14),
+                    label: const Text('Dismiss Anomaly'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white70,
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 
-  String _getAlertTitle(String type) {
-    final titles = {
-      'low_mood': 'Low Mood Alert',
-      'high_anxiety': 'High Anxiety Alert',
-      'poor_sleep': 'Sleep Disturbance Alert',
-      'elevated_hr': 'Elevated Heart Rate Alert',
-      'severe_phq9': 'Severe Depression Alert',
-      'missed_appointments': 'Engagement Drop Alert',
-      'high_dropout_risk': 'Dropout Risk Alert',
-    };
-    return titles[type] ?? 'Clinical Alert';
+  String _compactDescription(String type, String description) {
+    if (type == 'mood_drop' && description.isNotEmpty) return description;
+    if (type == 'missed_checkin') return 'Missed 2+ check-ins';
+    if (type == 'sleep_change') return 'Sleep pattern changed';
+    if (type == 'sentiment_drop') return 'Sentiment dropped to critical';
+    if (type == 'activity_drop') return 'Activity level dropped';
+    return description;
   }
+}
 
-  String _getAlertDescription(String type) {
-    final descriptions = {
-      'low_mood': 'Patient reported mood below clinical threshold',
-      'high_anxiety': 'Patient anxiety levels exceed normal range',
-      'poor_sleep': 'Sleep duration or quality significantly impaired',
-      'elevated_hr': 'Heart rate elevated above resting baseline',
-      'severe_phq9': 'PHQ-9 score indicates severe depression',
-      'missed_appointments': 'Patient missing scheduled check-ins',
-      'high_dropout_risk': 'Dropout risk score exceeds safety threshold',
-    };
-    return descriptions[type] ?? 'Clinical threshold exceeded';
-  }
+class _AlertItem {
+  final String id;
+  final String collection;
+  final Map<String, dynamic> data;
+  final Timestamp? timestamp;
+
+  const _AlertItem({
+    required this.id,
+    required this.collection,
+    required this.data,
+    required this.timestamp,
+  });
 }

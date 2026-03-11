@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/daily_log.dart';
 import '../../models/intervention.dart';
 import '../../services/auth_service.dart';
+import '../../services/advanced_clinical_ai_service.dart';
 import '../../services/database_service.dart';
+import '../../services/ml_intervention_service.dart';
 
 class SimulatorTab extends StatefulWidget {
   const SimulatorTab({Key? key}) : super(key: key);
@@ -17,6 +20,9 @@ class SimulatorTab extends StatefulWidget {
 class _SimulatorTabState extends State<SimulatorTab> {
   late final DatabaseService _dbService;
   late final AuthService _authService;
+  late final MlInterventionService _mlInterventionService;
+  late final AdvancedClinicalAIService _advancedAIService;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   Timer? _refreshTimer;
   
   String? _selectedPatientId;
@@ -26,12 +32,19 @@ class _SimulatorTabState extends State<SimulatorTab> {
   List<double> _trajectoryData = [];
   List<Map<String, dynamic>> _patients = [];
   DateTime? _lastCheckinAt;
+  List<InterventionRecommendation> _recommendations = const [];
+  String? _geminiExplanation;
+  bool _geminiExplanationLoading = false;
+  bool _recommendationsLoading = false;
+  String? _lastRecommendationPatientId;
 
   @override
   void initState() {
     super.initState();
     _dbService = DatabaseService();
     _authService = AuthService();
+    _mlInterventionService = MlInterventionService();
+    _advancedAIService = AdvancedClinicalAIService();
     _loadPatients();
     _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       _loadPatients();
@@ -82,9 +95,38 @@ class _SimulatorTabState extends State<SimulatorTab> {
         if (_selectedIntervention != null) {
           _rebuildTrajectory();
         }
+
+        if (_selectedPatientId != null &&
+            (_recommendations.isEmpty || _lastRecommendationPatientId != _selectedPatientId)) {
+          await _loadRecommendations();
+        }
       }
     } catch (e) {
       print('Error loading patients: $e');
+    }
+  }
+
+  Future<void> _loadRecommendations() async {
+    if (_selectedPatientId == null || !mounted) return;
+    setState(() {
+      _recommendationsLoading = true;
+    });
+    try {
+      final list = await _mlInterventionService.getRecommendations(_selectedPatientId!);
+
+      if (!mounted) return;
+      setState(() {
+        _recommendations = list;
+        _recommendationsLoading = false;
+        _lastRecommendationPatientId = _selectedPatientId;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _recommendations = const [];
+        _geminiExplanation = null;
+        _recommendationsLoading = false;
+      });
     }
   }
 
@@ -114,14 +156,22 @@ class _SimulatorTabState extends State<SimulatorTab> {
 
   double _riskReductionFor(String intervention) {
     switch (intervention) {
-      case 'call':
-        return 0.15;
-      case 'sessions':
+      case 'increase_sessions':
         return 0.50;
-      case 'group':
+      case 'cbt_exercises':
+        return 0.34;
+      case 'medication_review':
+        return 0.40;
+      case 'group_therapy':
         return 0.30;
-      case 'psychiatrist':
+      case 'crisis_support':
         return 0.60;
+      case 'mindfulness':
+        return 0.22;
+      case 'sleep_hygiene':
+        return 0.26;
+      case 'social_activation':
+        return 0.24;
       default:
         return 0.0;
     }
@@ -145,7 +195,43 @@ class _SimulatorTabState extends State<SimulatorTab> {
       _selectedIntervention = intervention;
     });
     _rebuildTrajectory();
+    await _loadGeminiInterventionExplanation(intervention);
     await _sendInterventionMessage(intervention);
+  }
+
+  Future<void> _loadGeminiInterventionExplanation(String intervention) async {
+    setState(() {
+      _geminiExplanationLoading = true;
+      _geminiExplanation = null;
+    });
+    try {
+      final riskPercent = (_currentRisk * 100).toStringAsFixed(0);
+      final text = await _advancedAIService.getGeminiInterventionExplanation(
+        patientName: _patients
+                .firstWhere((p) => p['id'] == _selectedPatientId, orElse: () => {'name': 'Patient'})['name']
+                .toString(),
+        recommendation: intervention,
+        expectedRiskReduction: _riskReductionFor(intervention),
+        reason:
+            'Patient has $riskPercent% risk score. Therapist selected ${intervention.replaceAll('_', ' ')}. '
+            'Explain in 3 bullet points why this intervention will help this specific patient profile. '
+            'Be clinical and concise.',
+      );
+      if (!mounted) return;
+      setState(() {
+        _geminiExplanation = text;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _geminiExplanation = 'AI explanation is temporarily unavailable. Please continue with clinical judgment.';
+      });
+    } finally {
+      if (!mounted) return;
+      setState(() {
+        _geminiExplanationLoading = false;
+      });
+    }
   }
 
   Future<void> _sendInterventionMessage(String intervention) async {
@@ -153,14 +239,22 @@ class _SimulatorTabState extends State<SimulatorTab> {
     final therapistId = _authService.currentUserId ?? 'therapist_system';
 
     final text = {
-      'call':
-          'Urgent request: your therapist wants to connect with you today. Please open chat now.',
-      'sessions':
+      'crisis_support':
+        'Urgent request: your therapist wants to connect with you today. Please open chat now.',
+      'increase_sessions':
           'Care plan update: therapist recommends increasing session frequency this week.',
-      'group':
+      'group_therapy':
           'Care plan update: therapist recommends adding group therapy support.',
-      'psychiatrist':
+      'medication_review':
           'Care plan update: therapist recommends psychiatrist review for additional support.',
+      'cbt_exercises':
+        'Care plan update: therapist assigned CBT homework exercises for this week.',
+      'mindfulness':
+        'Care plan update: therapist recommends daily mindfulness exercises.',
+      'sleep_hygiene':
+        'Care plan update: therapist recommends a sleep hygiene plan to stabilize recovery.',
+      'social_activation':
+        'Care plan update: therapist recommends a social activation activity plan.',
     }[intervention] ?? 'Your therapist has updated your intervention plan.';
 
     final message =
@@ -254,7 +348,10 @@ class _SimulatorTabState extends State<SimulatorTab> {
                           _lastCheckinAt = patient['latestCheckin'] as DateTime?;
                           _trajectoryData = [];
                           _selectedIntervention = null;
+                          _recommendations = const [];
+                          _geminiExplanation = null;
                         });
+                        _loadRecommendations();
                       }
                     },
                   ),
@@ -362,6 +459,51 @@ class _SimulatorTabState extends State<SimulatorTab> {
           ),
           const SizedBox(height: 28),
 
+          // AI Recommendations
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppTheme.cardDark,
+              border: Border.all(color: AppTheme.primaryIndigo.withValues(alpha: 0.35)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: _recommendationsLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: AppTheme.primaryIndigo),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '🤖 AI Recommends for ${_patients.firstWhere((p) => p['id'] == _selectedPatientId, orElse: () => {'name': 'Patient'})['name'] ?? 'Patient'}:',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (_recommendations.isEmpty)
+                        Text(
+                          'No personalized recommendations available yet.',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
+                        ),
+                      ..._recommendations.take(2).toList().asMap().entries.map((entry) {
+                        final index = entry.key;
+                        final rec = entry.value;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '${index + 1}. ${rec.intervention.replaceAll('_', ' ').toUpperCase()} (${(rec.confidence * 100).toStringAsFixed(0)}% confidence)',
+                            style: const TextStyle(color: Colors.white, fontSize: 13),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 28),
+
           // Intervention Buttons
           Text(
             'Select Intervention',
@@ -373,28 +515,52 @@ class _SimulatorTabState extends State<SimulatorTab> {
             runSpacing: 12,
             children: [
               _buildInterventionButton(
-                'call',
-                'Call Patient',
+                'crisis_support',
+                'Crisis Support',
                 Icons.phone,
-                '15% reduction',
+                '60% reduction',
               ),
               _buildInterventionButton(
-                'sessions',
+                'increase_sessions',
                 'Increase Sessions',
                 Icons.calendar_today,
                 '50% reduction',
               ),
               _buildInterventionButton(
-                'group',
+                'group_therapy',
                 'Group Therapy',
                 Icons.groups,
                 '30% reduction',
               ),
               _buildInterventionButton(
-                'psychiatrist',
-                'Psychiatrist',
+                'medication_review',
+                'Medication Review',
                 Icons.medical_services,
-                '60% reduction',
+                '40% reduction',
+              ),
+              _buildInterventionButton(
+                'cbt_exercises',
+                'CBT Exercises',
+                Icons.psychology,
+                '34% reduction',
+              ),
+              _buildInterventionButton(
+                'mindfulness',
+                'Mindfulness',
+                Icons.self_improvement,
+                '22% reduction',
+              ),
+              _buildInterventionButton(
+                'sleep_hygiene',
+                'Sleep Hygiene',
+                Icons.nightlight_round,
+                '26% reduction',
+              ),
+              _buildInterventionButton(
+                'social_activation',
+                'Social Activation',
+                Icons.people_outline,
+                '24% reduction',
               ),
             ],
           ),
@@ -490,6 +656,41 @@ class _SimulatorTabState extends State<SimulatorTab> {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardDark,
+                    border: Border.all(color: AppTheme.primaryIndigo.withValues(alpha: 0.35)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: _geminiExplanationLoading
+                      ? const Row(
+                          children: [
+                            SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Generating Gemini intervention explanation...',
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Text(
+                          _geminiExplanation ??
+                              'Select an intervention to generate a Gemini explanation.',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.82),
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
+                        ),
                 ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
@@ -592,6 +793,20 @@ class _SimulatorTabState extends State<SimulatorTab> {
       );
       await _dbService.insertIntervention(intervention);
 
+      final projectedRisk = (_currentRisk - reduction).clamp(0.0, 1.0);
+      await _firestore.collection('interventions').add({
+        'patientId': _selectedPatientId,
+        'therapistId': therapistId,
+        'intervention': _selectedIntervention,
+        'type': _selectedIntervention,
+        'beforeRisk': _currentRisk,
+        'afterRisk': projectedRisk,
+        'riskDelta': (_currentRisk - projectedRisk),
+        'projectedRiskReduction': reduction,
+        'timestamp': FieldValue.serverTimestamp(),
+        'notes': 'Applied from simulator with ML recommendation context.',
+      });
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -614,14 +829,22 @@ class _SimulatorTabState extends State<SimulatorTab> {
 
   InterventionType _mapInterventionType(String key) {
     switch (key) {
-      case 'call':
+      case 'crisis_support':
         return InterventionType.callPatient;
-      case 'sessions':
+      case 'increase_sessions':
         return InterventionType.increaseSessions;
-      case 'group':
+      case 'group_therapy':
         return InterventionType.groupTherapy;
-      case 'psychiatrist':
+      case 'medication_review':
         return InterventionType.psychiatristReferral;
+      case 'cbt_exercises':
+        return InterventionType.groupTherapy;
+      case 'mindfulness':
+        return InterventionType.callPatient;
+      case 'sleep_hygiene':
+        return InterventionType.increaseSessions;
+      case 'social_activation':
+        return InterventionType.groupTherapy;
       default:
         return InterventionType.doNothing;
     }
