@@ -59,7 +59,7 @@ void main() async {
 }
 
 class MindTwinApp extends StatelessWidget {
-  const MindTwinApp({Key? key}) : super(key: key);
+  const MindTwinApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +88,7 @@ class MindTwinApp extends StatelessWidget {
 }
 
 class AppEntryScreen extends StatelessWidget {
-  const AppEntryScreen({Key? key}) : super(key: key);
+  const AppEntryScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

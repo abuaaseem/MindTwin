@@ -12,10 +12,10 @@ class PatientAIChatScreen extends StatefulWidget {
   final String patientName;
 
   const PatientAIChatScreen({
-    Key? key,
+    super.key,
     required this.patientId,
     required this.patientName,
-  }) : super(key: key);
+  });
 
   @override
   State<PatientAIChatScreen> createState() => _PatientAIChatScreenState();
@@ -66,7 +66,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
           .map((m) => '${m.role}: ${m.message}')
           .toList();
 
-      final aiText = await _geminiService.generateResponse(
+      final aiText = await _geminiService.generateResponseAdvanced(
         systemPrompt:
             'You are Ally, a compassionate AI mental health companion. '
             'You are warm, supportive and professional. Never give medical advice. '
@@ -220,8 +220,8 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
           ],
         ),
         elevation: 2,
-        actions: [
-          const SizedBox(width: 12),
+        actions: const [
+          SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -233,7 +233,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
               color: AppTheme.riskRed.withValues(alpha: 0.2),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, color: AppTheme.riskRed),
+                  const Icon(Icons.error_outline, color: AppTheme.riskRed),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -312,7 +312,7 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                                 children: [
                                   Text(
                                     message.message,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 15,
                                     ),
@@ -332,11 +332,11 @@ class _PatientAIChatScreenState extends State<PatientAIChatScreen> {
                             ),
                           ),
                           if (isUser)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8.0),
+                            const Padding(
+                              padding: EdgeInsets.only(left: 8.0),
                               child: CircleAvatar(
                                 backgroundColor: AppTheme.primaryIndigo,
-                                child: const Icon(Icons.person, color: Colors.white),
+                                child: Icon(Icons.person, color: Colors.white),
                               ),
                             ),
                         ],

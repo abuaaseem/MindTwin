@@ -6,7 +6,7 @@ import '../../core/theme/app_theme.dart';
 class BackendConfigScreen extends StatefulWidget {
   final VoidCallback? onConfigComplete;
   
-  const BackendConfigScreen({Key? key, this.onConfigComplete}) : super(key: key);
+  const BackendConfigScreen({super.key, this.onConfigComplete});
 
   @override
   State<BackendConfigScreen> createState() => _BackendConfigScreenState();
@@ -175,7 +175,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
 
             // Auto-detect button (skip on web)
             if (!kIsWeb) ...[
-              Text(
+              const Text(
                 'Option 1: Auto-Detect (Recommended)',
                 style: TextStyle(
                   color: Colors.white,
@@ -211,7 +211,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-              Text(
+              const Text(
                 'Option 2: Manual Entry',
                 style: TextStyle(
                   color: Colors.white,
@@ -220,7 +220,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                 ),
               ),
             ] else
-              Text(
+              const Text(
                 'Enter Backend URL',
                 style: TextStyle(
                   color: Colors.white,

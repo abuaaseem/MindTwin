@@ -19,8 +19,8 @@ class AppConfig {
     return 'unified';
   }
 
-  static const String geminiApiKey = 'AIzaSyA7OjTn8Am6hRWgrQ-aliN1NcdgTcPK3Z4';
-  static const String geminiModel = 'gemini-1.5-flash';
+  static const String geminiApiKey = 'AIzaSyCduTbmjeGdDKPsaCk_QPg7M2S1Z70ha9w';
+    static const String geminiModel = 'gemini-2.0-flash';
   static const String geminiEndpoint =
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 }

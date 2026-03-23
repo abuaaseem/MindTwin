@@ -14,11 +14,11 @@ class ChatScreen extends StatefulWidget {
   final bool isTherapist;
 
   const ChatScreen({
-    Key? key,
+    super.key,
     required this.otherUserId,
     required this.otherUserName,
     required this.isTherapist,
-  }) : super(key: key);
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();

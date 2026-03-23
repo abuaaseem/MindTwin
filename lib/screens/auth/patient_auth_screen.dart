@@ -10,7 +10,7 @@ import 'role_selection_screen.dart';
 import 'therapist_auth_screen.dart';
 
 class PatientAuthScreen extends StatefulWidget {
-  const PatientAuthScreen({Key? key}) : super(key: key);
+  const PatientAuthScreen({super.key});
 
   @override
   State<PatientAuthScreen> createState() => _PatientAuthScreenState();
@@ -43,10 +43,12 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
   }
 
   Future<void> _fetchTherapists() async {
-    if (mounted) setState(() {
+    if (mounted) {
+      setState(() {
       _loadingTherapists = true;
       _therapistLoadError = null;
     });
+    }
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('users')
@@ -185,7 +187,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 56, color: AppTheme.warningAmber),
+                const Icon(Icons.lock_outline, size: 56, color: AppTheme.warningAmber),
                 const SizedBox(height: 12),
                 const Text(
                   'This build is configured for therapist-only access.',
@@ -362,7 +364,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                             ),
                           );
                         },
-                        child: Text(
+                        child: const Text(
                           'Forgot Password?',
                           style: TextStyle(
                             color: AppTheme.primaryIndigo,
@@ -668,7 +670,7 @@ class _PatientAuthScreenState extends State<PatientAuthScreen> {
                           },
                           child: Text(
                             isLogin ? 'Sign Up' : 'Sign In',
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: AppTheme.primaryIndigo,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

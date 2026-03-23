@@ -1,910 +1,727 @@
-import 'package:flutter/material.dart';
-import 'dart:async';
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
 import '../../core/theme/app_theme.dart';
-import '../../models/daily_log.dart';
-import '../../models/intervention.dart';
-import '../../services/auth_service.dart';
-import '../../services/advanced_clinical_ai_service.dart';
-import '../../services/database_service.dart';
-import '../../services/ml_intervention_service.dart';
+import '../../services/backend_api_service.dart';
 
 class SimulatorTab extends StatefulWidget {
-  const SimulatorTab({Key? key}) : super(key: key);
+  const SimulatorTab({super.key});
 
   @override
   State<SimulatorTab> createState() => _SimulatorTabState();
 }
 
 class _SimulatorTabState extends State<SimulatorTab> {
-  late final DatabaseService _dbService;
-  late final AuthService _authService;
-  late final MlInterventionService _mlInterventionService;
-  late final AdvancedClinicalAIService _advancedAIService;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  Timer? _refreshTimer;
-  
+  final BackendApiService _apiService = BackendApiService();
+
   String? _selectedPatientId;
-  double _currentRisk = 0.5;
-  String? _selectedIntervention;
-  String _patientSummary = 'No recent daily check-in yet.';
-  List<double> _trajectoryData = [];
-  List<Map<String, dynamic>> _patients = [];
-  DateTime? _lastCheckinAt;
-  List<InterventionRecommendation> _recommendations = const [];
-  String? _geminiExplanation;
-  bool _geminiExplanationLoading = false;
+  String? _apiBase;
   bool _recommendationsLoading = false;
-  String? _lastRecommendationPatientId;
+  bool _explanationLoading = false;
+  String? _selectedIntervention;
+  String? _geminiExplanation;
+  List<_ApiIntervention> _apiRecommendations = const [];
+
+  static const List<_SimulatorIntervention> _options = [
+    _SimulatorIntervention('Crisis Support', '🆘', 0.42),
+    _SimulatorIntervention('Increase Sessions', '📈', 0.30),
+    _SimulatorIntervention('CBT Exercises', '🧠', 0.24),
+    _SimulatorIntervention('Medication Review', '💊', 0.21),
+    _SimulatorIntervention('Group Therapy', '👥', 0.18),
+    _SimulatorIntervention('Mindfulness', '🌬️', 0.16),
+    _SimulatorIntervention('Sleep Hygiene', '🌙', 0.14),
+    _SimulatorIntervention('Social Activation', '🤝', 0.12),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _dbService = DatabaseService();
-    _authService = AuthService();
-    _mlInterventionService = MlInterventionService();
-    _advancedAIService = AdvancedClinicalAIService();
-    _loadPatients();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _loadPatients();
+    _resolveBackendBase();
+  }
+
+  Future<void> _resolveBackendBase() async {
+    final manual = await _apiService.getManualBaseUrl();
+    final base = manual ?? await _apiService.autoDetectLanBackendUrl();
+    if (!mounted) return;
+    setState(() {
+      _apiBase = base ?? 'http://localhost:5000';
     });
   }
 
-  Future<void> _loadPatients() async {
-    try {
-      final allPatients = await _dbService.getAllPatients();
-      final processed = <Map<String, dynamic>>[];
+  Future<void> _loadRecommendations(String patientId) async {
+    if (_apiBase == null) return;
 
-      for (final patient in allPatients) {
-        final logs = await _dbService.getDailyLogs(patient.id);
-        final computedRisk = _calculateRiskFromLogs(logs, patient.riskScore);
-        final summary = _buildSummaryFromLogs(logs);
-        final latestDate = logs.isNotEmpty ? logs.first.timestamp : null;
-
-        processed.add({
-          'id': patient.id,
-          'name': patient.name,
-          'riskScore': computedRisk,
-          'summary': summary,
-          'latestCheckin': latestDate,
-        });
-      }
-
-      processed.sort(
-        (a, b) => ((b['riskScore'] ?? 0.0) as double)
-            .compareTo(((a['riskScore'] ?? 0.0) as double)),
-      );
-
-      if (mounted) {
-        setState(() {
-          _patients = processed;
-          if (_patients.isNotEmpty) {
-            _selectedPatientId ??= (_patients.first['id'] as String);
-            final selected = _patients.firstWhere(
-              (p) => p['id'] == _selectedPatientId,
-              orElse: () => _patients.first,
-            );
-            _selectedPatientId = selected['id'] as String;
-            _currentRisk = (selected['riskScore'] as double).clamp(0.0, 1.0);
-            _patientSummary = (selected['summary'] as String?) ?? _patientSummary;
-            _lastCheckinAt = selected['latestCheckin'] as DateTime?;
-          }
-        });
-
-        if (_selectedIntervention != null) {
-          _rebuildTrajectory();
-        }
-
-        if (_selectedPatientId != null &&
-            (_recommendations.isEmpty || _lastRecommendationPatientId != _selectedPatientId)) {
-          await _loadRecommendations();
-        }
-      }
-    } catch (e) {
-      print('Error loading patients: $e');
-    }
-  }
-
-  Future<void> _loadRecommendations() async {
-    if (_selectedPatientId == null || !mounted) return;
     setState(() {
       _recommendationsLoading = true;
+      _apiRecommendations = const [];
     });
+
     try {
-      final list = await _mlInterventionService.getRecommendations(_selectedPatientId!);
-
-      if (!mounted) return;
-      setState(() {
-        _recommendations = list;
-        _recommendationsLoading = false;
-        _lastRecommendationPatientId = _selectedPatientId;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _recommendations = const [];
-        _geminiExplanation = null;
-        _recommendationsLoading = false;
-      });
-    }
-  }
-
-  double _calculateRiskFromLogs(List<DailyLog> logs, double fallbackRisk) {
-    if (logs.isEmpty) return fallbackRisk.clamp(0.0, 1.0);
-    final recentLogs = logs.take(7).toList();
-
-    double total = 0.0;
-    for (final log in recentLogs) {
-      final anxietyNorm = (log.anxietyLevel / 10.0).clamp(0.0, 1.0);
-      final moodInverse = (1.0 - (log.moodScore / 10.0)).clamp(0.0, 1.0);
-      final sleepPenalty = ((7.5 - log.sleepHours).clamp(0.0, 4.0) / 4.0);
-      total += (anxietyNorm * 0.45) + (moodInverse * 0.35) + (sleepPenalty * 0.20);
-    }
-
-    return (total / recentLogs.length).clamp(0.0, 1.0);
-  }
-
-  String _buildSummaryFromLogs(List<DailyLog> logs) {
-    if (logs.isEmpty) return 'No daily check-in submitted yet.';
-    final latest = logs.first;
-    return 'Mood ${latest.moodScore.toStringAsFixed(1)}/10, '
-        'Anxiety ${latest.anxietyLevel.toStringAsFixed(1)}/10, '
-        'Sleep ${latest.sleepHours.toStringAsFixed(1)}h, '
-        'Self-report ${latest.selfReportScore.toStringAsFixed(0)}/100';
-  }
-
-  double _riskReductionFor(String intervention) {
-    switch (intervention) {
-      case 'increase_sessions':
-        return 0.50;
-      case 'cbt_exercises':
-        return 0.34;
-      case 'medication_review':
-        return 0.40;
-      case 'group_therapy':
-        return 0.30;
-      case 'crisis_support':
-        return 0.60;
-      case 'mindfulness':
-        return 0.22;
-      case 'sleep_hygiene':
-        return 0.26;
-      case 'social_activation':
-        return 0.24;
-      default:
-        return 0.0;
-    }
-  }
-
-  void _rebuildTrajectory() {
-    if (_selectedIntervention == null) return;
-    final reduction = _riskReductionFor(_selectedIntervention!);
-    setState(() {
-      _trajectoryData = List.generate(30, (day) {
-        final naturalDailyDecay = day * 0.006;
-        final baseline = (_currentRisk - naturalDailyDecay).clamp(0.0, 1.0);
-        final interventionEffect = baseline * reduction;
-        return (baseline - interventionEffect).clamp(0.0, 1.0);
-      });
-    });
-  }
-
-  Future<void> _runSimulation(String intervention) async {
-    setState(() {
-      _selectedIntervention = intervention;
-    });
-    _rebuildTrajectory();
-    await _loadGeminiInterventionExplanation(intervention);
-    await _sendInterventionMessage(intervention);
-  }
-
-  Future<void> _loadGeminiInterventionExplanation(String intervention) async {
-    setState(() {
-      _geminiExplanationLoading = true;
-      _geminiExplanation = null;
-    });
-    try {
-      final riskPercent = (_currentRisk * 100).toStringAsFixed(0);
-      final text = await _advancedAIService.getGeminiInterventionExplanation(
-        patientName: _patients
-                .firstWhere((p) => p['id'] == _selectedPatientId, orElse: () => {'name': 'Patient'})['name']
-                .toString(),
-        recommendation: intervention,
-        expectedRiskReduction: _riskReductionFor(intervention),
-        reason:
-            'Patient has $riskPercent% risk score. Therapist selected ${intervention.replaceAll('_', ' ')}. '
-            'Explain in 3 bullet points why this intervention will help this specific patient profile. '
-            'Be clinical and concise.',
+      final resp = await http.post(
+        Uri.parse('$_apiBase/api/ml/recommend-intervention'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'patientId': patientId}),
       );
+
+      final body = jsonDecode(resp.body);
+      final payload = body is Map<String, dynamic> ? body : <String, dynamic>{};
+      final raw = payload['topRecommendations'] ?? payload['interventions'] ?? payload['result']?['interventions'];
+      final list = raw is List ? raw.whereType<Map>().toList() : const <Map>[];
+
+      final parsed = list.take(3).map((item) {
+        final map = item.map((k, v) => MapEntry(k.toString(), v));
+        return _ApiIntervention(
+          title: _safeString(map['title'], fallback: _safeString(map['id'], fallback: 'Intervention')),
+          reason: _safeString(map['description'], fallback: 'Recommended by ML service.'),
+          confidence: _confidencePercent(map['confidence'] ?? map['matchScore']),
+        );
+      }).toList();
+
       if (!mounted) return;
       setState(() {
-        _geminiExplanation = text;
+        _apiRecommendations = parsed;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _geminiExplanation = 'AI explanation is temporarily unavailable. Please continue with clinical judgment.';
+        _apiRecommendations = const [];
       });
     } finally {
       if (!mounted) return;
       setState(() {
-        _geminiExplanationLoading = false;
+        _recommendationsLoading = false;
       });
     }
   }
 
-  Future<void> _sendInterventionMessage(String intervention) async {
-    if (_selectedPatientId == null) return;
-    final therapistId = _authService.currentUserId ?? 'therapist_system';
+  Future<void> _loadGeminiExplanation({
+    required String patientName,
+    required double currentRisk,
+    required String intervention,
+  }) async {
+    if (_apiBase == null) return;
 
-    final text = {
-      'crisis_support':
-        'Urgent request: your therapist wants to connect with you today. Please open chat now.',
-      'increase_sessions':
-          'Care plan update: therapist recommends increasing session frequency this week.',
-      'group_therapy':
-          'Care plan update: therapist recommends adding group therapy support.',
-      'medication_review':
-          'Care plan update: therapist recommends psychiatrist review for additional support.',
-      'cbt_exercises':
-        'Care plan update: therapist assigned CBT homework exercises for this week.',
-      'mindfulness':
-        'Care plan update: therapist recommends daily mindfulness exercises.',
-      'sleep_hygiene':
-        'Care plan update: therapist recommends a sleep hygiene plan to stabilize recovery.',
-      'social_activation':
-        'Care plan update: therapist recommends a social activation activity plan.',
-    }[intervention] ?? 'Your therapist has updated your intervention plan.';
+    setState(() {
+      _explanationLoading = true;
+      _geminiExplanation = null;
+    });
 
-    final message =
-        '$text\nCurrent assessed risk: ${(_currentRisk * 100).toStringAsFixed(0)}%\nLatest check-in: $_patientSummary';
+    final prompt = 'Patient has ${currentRisk.toStringAsFixed(0)}% risk. '
+        'Therapist selected $intervention. '
+        'Explain in 3 bullet points why this will help this specific patient.';
 
-    await _dbService.insertMessage(
-      id: const Uuid().v4(),
-      senderId: therapistId,
-      receiverId: _selectedPatientId!,
-      body: message,
-      timestamp: DateTime.now().toIso8601String(),
-      status: 'sent',
-    );
+    try {
+      final resp = await http.post(
+        Uri.parse('$_apiBase/api/gemini/chat'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'prompt': prompt,
+          'systemPrompt': 'You are a clinical AI assistant. Be concise and practical for therapists.',
+        }),
+      );
 
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Message sent to patient inbox'),
-        backgroundColor: AppTheme.primaryIndigo,
-      ),
-    );
+      final payload = jsonDecode(resp.body);
+      final map = payload is Map<String, dynamic> ? payload : <String, dynamic>{};
+
+      if (!mounted) return;
+      setState(() {
+        _geminiExplanation = _safeString(
+          map['response'],
+          fallback: 'AI explanation is unavailable for $patientName right now.',
+        );
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _geminiExplanation = 'AI explanation is unavailable for $patientName right now.';
+      });
+    } finally {
+      if (!mounted) return;
+      setState(() {
+        _explanationLoading = false;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header
-          Text(
-            '🔬 Intervention Simulator',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Predict patient outcomes with different interventions',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.6),
-              fontSize: 14,
-            ),
-          ),
-          const SizedBox(height: 28),
+    final therapistId = FirebaseAuth.instance.currentUser?.uid;
 
-          // Patient Selector
-          if (_patients.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppTheme.cardDark,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Select Patient',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white60,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButton<String>(
-                    value: _selectedPatientId,
-                    isExpanded: true,
-                    dropdownColor: AppTheme.backgroundDark,
-                    items: _patients.map((patient) {
-                      return DropdownMenuItem<String>(
-                        value: patient['id'],
-                        child: Text(
-                          '${patient['name'] ?? 'Patient'} (Risk: ${(((patient['riskScore'] ?? 0.0) as double) * 100).toStringAsFixed(0)}%)',
-                          style: const TextStyle(color: Colors.white),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        final patient = _patients.firstWhere(
-                          (p) => p['id'] == value,
-                        );
-                        setState(() {
-                          _selectedPatientId = value;
-                          _currentRisk = ((patient['riskScore'] ?? 0.5) as double)
-                              .clamp(0.0, 1.0);
-                          _patientSummary =
-                              (patient['summary'] as String?) ?? _patientSummary;
-                          _lastCheckinAt = patient['latestCheckin'] as DateTime?;
-                          _trajectoryData = [];
-                          _selectedIntervention = null;
-                          _recommendations = const [];
-                          _geminiExplanation = null;
-                        });
-                        _loadRecommendations();
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 32),
+    if (therapistId == null) {
+      return const Center(
+        child: Text('Please sign in as therapist.', style: TextStyle(color: Colors.white70)),
+      );
+    }
 
-          // Current Risk
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.cardDark,
-              border: Border.all(
-                color: _currentRisk > 0.7
-                    ? AppTheme.riskRed.withValues(alpha: 0.5)
-                    : (_currentRisk > 0.4
-                        ? Colors.orange.withValues(alpha: 0.5)
-                        : AppTheme.safeGreen.withValues(alpha: 0.5)),
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Current Risk',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.6),
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${(_currentRisk * 100).toStringAsFixed(0)}%',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: _currentRisk > 0.7
-                            ? AppTheme.riskRed
-                            : (_currentRisk > 0.4
-                                ? Colors.orange
-                                : AppTheme.safeGreen),
-                      ),
-                    ),
-                  ],
-                ),
-                Icon(
-                  _currentRisk > 0.7
-                      ? Icons.warning
-                      : (_currentRisk > 0.4 ? Icons.info : Icons.check_circle),
-                  size: 48,
-                  color: _currentRisk > 0.7
-                      ? AppTheme.riskRed.withValues(alpha: 0.5)
-                      : (_currentRisk > 0.4
-                          ? Colors.orange.withValues(alpha: 0.5)
-                          : AppTheme.safeGreen.withValues(alpha: 0.5)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppTheme.cardDark,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Latest Daily Check-In Context',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white70,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _patientSummary,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 12,
-                    height: 1.4,
-                  ),
-                ),
-                if (_lastCheckinAt != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Last check-in: ${_lastCheckinAt!.toIso8601String().split('T').first}',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.55),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 28),
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0A0A0F), Color(0xFF111521)],
+        ),
+      ),
+      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('users')
+            .where('role', isEqualTo: 'patient')
+            .where('therapistId', isEqualTo: therapistId)
+            .snapshots(),
+        builder: (context, patientSnapshot) {
+          if (patientSnapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: AppTheme.primaryIndigo));
+          }
 
-          // AI Recommendations
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.cardDark,
-              border: Border.all(color: AppTheme.primaryIndigo.withValues(alpha: 0.35)),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: _recommendationsLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: AppTheme.primaryIndigo),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '🤖 AI Recommends for ${_patients.firstWhere((p) => p['id'] == _selectedPatientId, orElse: () => {'name': 'Patient'})['name'] ?? 'Patient'}:',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (_recommendations.isEmpty)
-                        Text(
-                          'No personalized recommendations available yet.',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
-                        ),
-                      ..._recommendations.take(2).toList().asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final rec = entry.value;
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            '${index + 1}. ${rec.intervention.replaceAll('_', ' ').toUpperCase()} (${(rec.confidence * 100).toStringAsFixed(0)}% confidence)',
-                            style: const TextStyle(color: Colors.white, fontSize: 13),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-          ),
-          const SizedBox(height: 28),
+          final docs = patientSnapshot.data?.docs ?? const [];
+          final patients = _dedupePatients(docs);
 
-          // Intervention Buttons
-          Text(
-            'Select Intervention',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _buildInterventionButton(
-                'crisis_support',
-                'Crisis Support',
-                Icons.phone,
-                '60% reduction',
-              ),
-              _buildInterventionButton(
-                'increase_sessions',
-                'Increase Sessions',
-                Icons.calendar_today,
-                '50% reduction',
-              ),
-              _buildInterventionButton(
-                'group_therapy',
-                'Group Therapy',
-                Icons.groups,
-                '30% reduction',
-              ),
-              _buildInterventionButton(
-                'medication_review',
-                'Medication Review',
-                Icons.medical_services,
-                '40% reduction',
-              ),
-              _buildInterventionButton(
-                'cbt_exercises',
-                'CBT Exercises',
-                Icons.psychology,
-                '34% reduction',
-              ),
-              _buildInterventionButton(
-                'mindfulness',
-                'Mindfulness',
-                Icons.self_improvement,
-                '22% reduction',
-              ),
-              _buildInterventionButton(
-                'sleep_hygiene',
-                'Sleep Hygiene',
-                Icons.nightlight_round,
-                '26% reduction',
-              ),
-              _buildInterventionButton(
-                'social_activation',
-                'Social Activation',
-                Icons.people_outline,
-                '24% reduction',
-              ),
-            ],
-          ),
-          const SizedBox(height: 32),
+          if (patientSnapshot.hasError && patients.isEmpty) {
+            return const Center(
+              child: Text('No simulator data available.', style: TextStyle(color: Colors.white70)),
+            );
+          }
 
-          // 30-Day Trajectory
-          if (_trajectoryData.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '30-Day Risk Trajectory',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardDark,
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: SizedBox(
-                    height: 180,
-                    child: CustomPaint(
-                      size: Size(double.infinity, 180),
-                      painter: TrajectoryChartPainter(
-                        values: _trajectoryData,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardDark,
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '📊 Projected Outcome',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Final Risk',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                  fontSize: 12,
-                                ),
-                              ),
-                              Text(
-                                '${(_trajectoryData.last * 100).toStringAsFixed(0)}%',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.safeGreen,
-                                ),
-                              ),
-                            ],
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Reduction',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                  fontSize: 12,
-                                ),
-                              ),
-                              Text(
-                                '${((_currentRisk - _trajectoryData.last) * 100).toStringAsFixed(0)}%',
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.safeGreen,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardDark,
-                    border: Border.all(color: AppTheme.primaryIndigo.withValues(alpha: 0.35)),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: _geminiExplanationLoading
-                      ? const Row(
-                          children: [
-                            SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                            SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Generating Gemini intervention explanation...',
-                                style: TextStyle(color: Colors.white70),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Text(
-                          _geminiExplanation ??
-                              'Select an intervention to generate a Gemini explanation.',
+          if (patients.isEmpty) {
+            return const Center(
+              child: Text('No assigned patients found for simulation.', style: TextStyle(color: Colors.white70)),
+            );
+          }
+
+          _selectedPatientId ??= patients.first.id;
+
+          final selected = patients.firstWhere(
+            (p) => p.id == _selectedPatientId,
+            orElse: () => patients.first,
+          );
+
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('daily_logs')
+                .where('patientId', isEqualTo: selected.id)
+                .limit(20)
+                .snapshots(),
+            builder: (context, logSnapshot) {
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: FirebaseFirestore.instance
+                    .collection('clinical_assessments')
+                    .where('patientId', isEqualTo: selected.id)
+                    .limit(10)
+                    .snapshots(),
+                builder: (context, assessmentSnapshot) {
+                  final logs = (logSnapshot.data?.docs ?? const [])
+                      .map((e) => e.data())
+                      .toList()
+                    ..sort((a, b) => _timestamp(b).compareTo(_timestamp(a)));
+
+                  final assessments = (assessmentSnapshot.data?.docs ?? const [])
+                      .map((e) => e.data())
+                      .toList()
+                    ..sort((a, b) => _timestamp(b).compareTo(_timestamp(a)));
+
+                  final latestAssessment = assessments.isEmpty ? <String, dynamic>{} : assessments.first;
+                  final latestLog = logs.isEmpty ? <String, dynamic>{} : logs.first;
+                  final risk = _riskPercent(selected.data);
+                  final chosenIntervention = _options.firstWhere(
+                    (e) => e.name == _selectedIntervention,
+                    orElse: () => const _SimulatorIntervention('', '', 0),
+                  );
+                  final projected = _selectedIntervention == null
+                      ? risk
+                      : (risk * (1 - chosenIntervention.reduction)).clamp(0.0, 100.0);
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Intervention Simulator',
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.82),
-                            fontSize: 12,
-                            height: 1.4,
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: _implementIntervention,
-                  icon: const Icon(Icons.check),
-                  label: const Text('Implement Intervention'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.safeGreen,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-              ],
+                        const SizedBox(height: 12),
+                        _CardSurface(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Select Patient',
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.7),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              DropdownButtonFormField<String>(
+                                value: selected.id,
+                                dropdownColor: AppTheme.cardDark,
+                                style: const TextStyle(color: Colors.white),
+                                decoration: _inputDecoration(),
+                                items: patients
+                                    .map(
+                                      (p) => DropdownMenuItem<String>(
+                                        value: p.id,
+                                        child: Text('${p.name} (${_riskPercent(p.data).toStringAsFixed(0)}%)'),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _selectedPatientId = value;
+                                    _selectedIntervention = null;
+                                    _geminiExplanation = null;
+                                    _apiRecommendations = const [];
+                                  });
+                                  _loadRecommendations(value);
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _CardSurface(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                selected.name,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              _line('Risk Score', '${risk.toStringAsFixed(0)}%'),
+                              _line('Emotion', _safeString(selected.data['latestMood'], fallback: 'Unknown')),
+                              _line('Last check-in', _relative(_dateOf(selected.data['lastCheckInDate']))),
+                              _line('Latest PHQ-9', (_toDouble(latestAssessment['phq9Score']) ?? 0).toStringAsFixed(0)),
+                              _line('Latest GAD-7', (_toDouble(latestAssessment['gad7Score']) ?? 0).toStringAsFixed(0)),
+                              if (latestLog.isNotEmpty)
+                                _line('Latest Mood', '${(_toDouble(latestLog['moodScore']) ?? 0).toStringAsFixed(1)}/10'),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _CardSurface(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '🤖 AI Recommends for ${selected.name}:',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              if (_recommendationsLoading)
+                                const LinearProgressIndicator(color: AppTheme.primaryIndigo)
+                              else if (_apiRecommendations.isEmpty)
+                                Text(
+                                  'No recommendations received from backend yet.',
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
+                                )
+                              else
+                                ..._apiRecommendations.map((rec) {
+                                  return Container(
+                                    margin: const EdgeInsets.only(bottom: 8),
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.backgroundDark,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${rec.title} • ${rec.confidence.toStringAsFixed(0)}%',
+                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(rec.reason, style: TextStyle(color: Colors.white.withValues(alpha: 0.68))),
+                                      ],
+                                    ),
+                                  );
+                                }),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _CardSurface(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Interventions',
+                                style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 8),
+                              GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: _options.length,
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  childAspectRatio: 1.8,
+                                  crossAxisSpacing: 8,
+                                  mainAxisSpacing: 8,
+                                ),
+                                itemBuilder: (context, index) {
+                                  final option = _options[index];
+                                  final selectedOption = _selectedIntervention == option.name;
+                                  return InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedIntervention = option.name;
+                                      });
+                                      _loadGeminiExplanation(
+                                        patientName: selected.name,
+                                        currentRisk: risk,
+                                        intervention: option.name,
+                                      );
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: selectedOption
+                                            ? AppTheme.primaryIndigo.withValues(alpha: 0.2)
+                                            : AppTheme.backgroundDark,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: selectedOption
+                                              ? AppTheme.primaryIndigo
+                                              : Colors.white.withValues(alpha: 0.08),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            '${option.icon} ${option.name}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '${(option.reduction * 100).toStringAsFixed(0)}% risk reduction',
+                                            style: TextStyle(
+                                              color: Colors.white.withValues(alpha: 0.68),
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _CardSurface(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Before / After',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _riskBlock(
+                                      title: 'Before',
+                                      value: '${risk.toStringAsFixed(0)}%',
+                                      color: risk >= 50 ? AppTheme.warningAmber : AppTheme.safeGreen,
+                                    ),
+                                  ),
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 8),
+                                    child: Icon(Icons.arrow_forward_rounded, color: Colors.white70),
+                                  ),
+                                  Expanded(
+                                    child: _riskBlock(
+                                      title: 'After',
+                                      value: '${projected.toStringAsFixed(0)}%',
+                                      color: AppTheme.safeGreen,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _CardSurface(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Why this works for ${selected.name}:',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 8),
+                              if (_explanationLoading)
+                                const LinearProgressIndicator(color: AppTheme.primaryIndigo)
+                              else
+                                Text(
+                                  _geminiExplanation ??
+                                      'Select an intervention to request a Gemini explanation.',
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.72)),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _selectedIntervention == null
+                                ? null
+                                : () async {
+                                    final intervention = _selectedIntervention!;
+                                    await FirebaseFirestore.instance.collection('interventions').add({
+                                      'patientId': selected.id,
+                                      'therapistId': therapistId,
+                                      'type': intervention,
+                                      'beforeRisk': risk,
+                                      'afterRisk': projected,
+                                      'timestamp': FieldValue.serverTimestamp(),
+                                    });
+
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Intervention applied successfully.'),
+                                        backgroundColor: AppTheme.primaryIndigo,
+                                      ),
+                                    );
+                                  },
+                            child: const Text('Apply This Intervention'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _line(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 125,
+            child: Text(
+              label,
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.58), fontSize: 12),
             ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildInterventionButton(
-    String type,
-    String label,
-    IconData icon,
-    String description,
-  ) {
-    final isSelected = _selectedIntervention == type;
-
-    return InkWell(
-      onTap: () => _runSimulation(type),
-      child: Container(
-        width: 160,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppTheme.cardDark,
-          border: Border.all(
-            color: isSelected
-                ? AppTheme.primaryIndigo
-                : Colors.white.withValues(alpha: 0.1),
-            width: isSelected ? 2 : 1,
+  Widget _riskBlock({
+    required String title,
+    required String value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        children: [
+          Text(title, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
           ),
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
-                    blurRadius: 10,
-                  ),
-                ]
-              : null,
-        ),
-        child: Column(
-          children: [
-            Icon(
-              icon,
-              size: 28,
-              color: isSelected
-                  ? AppTheme.primaryIndigo
-                  : Colors.white.withValues(alpha: 0.6),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: isSelected ? AppTheme.primaryIndigo : Colors.white,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              description,
-              style: TextStyle(
-                fontSize: 10,
-                color: Colors.white.withValues(alpha: 0.5),
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }
 
-  Future<void> _implementIntervention() async {
-    if (_selectedIntervention == null || _selectedPatientId == null) return;
-
-    try {
-      final therapistId = _authService.currentUserId ?? 'therapist_system';
-      final reduction = _riskReductionFor(_selectedIntervention!);
-      final intervention = Intervention(
-        id: const Uuid().v4(),
-        patientId: _selectedPatientId!,
-        therapistId: therapistId,
-        type: _mapInterventionType(_selectedIntervention!),
-        timestamp: DateTime.now(),
-        projectedRiskReduction: reduction,
-        description:
-            'Intervention ${_selectedIntervention!} recommended at risk ${(_currentRisk * 100).toStringAsFixed(0)}%',
-        isSimulated: false,
-      );
-      await _dbService.insertIntervention(intervention);
-
-      final projectedRisk = (_currentRisk - reduction).clamp(0.0, 1.0);
-      await _firestore.collection('interventions').add({
-        'patientId': _selectedPatientId,
-        'therapistId': therapistId,
-        'intervention': _selectedIntervention,
-        'type': _selectedIntervention,
-        'beforeRisk': _currentRisk,
-        'afterRisk': projectedRisk,
-        'riskDelta': (_currentRisk - projectedRisk),
-        'projectedRiskReduction': reduction,
-        'timestamp': FieldValue.serverTimestamp(),
-        'notes': 'Applied from simulator with ML recommendation context.',
-      });
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✅ Intervention implemented successfully!'),
-            backgroundColor: AppTheme.safeGreen,
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
-  InterventionType _mapInterventionType(String key) {
-    switch (key) {
-      case 'crisis_support':
-        return InterventionType.callPatient;
-      case 'increase_sessions':
-        return InterventionType.increaseSessions;
-      case 'group_therapy':
-        return InterventionType.groupTherapy;
-      case 'medication_review':
-        return InterventionType.psychiatristReferral;
-      case 'cbt_exercises':
-        return InterventionType.groupTherapy;
-      case 'mindfulness':
-        return InterventionType.callPatient;
-      case 'sleep_hygiene':
-        return InterventionType.increaseSessions;
-      case 'social_activation':
-        return InterventionType.groupTherapy;
-      default:
-        return InterventionType.doNothing;
-    }
-  }
-
-  @override
-  void dispose() {
-    _refreshTimer?.cancel();
-    super.dispose();
+  InputDecoration _inputDecoration() {
+    return InputDecoration(
+      filled: true,
+      fillColor: AppTheme.backgroundDark,
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: AppTheme.primaryIndigo),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    );
   }
 }
 
-class TrajectoryChartPainter extends CustomPainter {
-  final List<double> values;
+class _CardSurface extends StatelessWidget {
+  final Widget child;
 
-  TrajectoryChartPainter({required this.values});
+  const _CardSurface({required this.child});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (values.length < 2) return;
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: child,
+    );
+  }
+}
 
-    final paint = Paint()
-      ..color = AppTheme.safeGreen
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5;
+class _PatientState {
+  final String id;
+  final String name;
+  final Map<String, dynamic> data;
+  final DateTime updatedAt;
 
-    final pointPaint = Paint()
-      ..color = AppTheme.safeGreen
-      ..style = PaintingStyle.fill;
+  const _PatientState({
+    required this.id,
+    required this.name,
+    required this.data,
+    required this.updatedAt,
+  });
+}
 
-    final width = size.width / (values.length - 1);
-    final height = size.height;
+class _ApiIntervention {
+  final String title;
+  final String reason;
+  final double confidence;
 
-    // Draw baseline
-    canvas.drawLine(
-      Offset(0, height * 0.3),
-      Offset(size.width, height * 0.3),
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.1)
-        ..strokeWidth = 1,
+  const _ApiIntervention({
+    required this.title,
+    required this.reason,
+    required this.confidence,
+  });
+}
+
+class _SimulatorIntervention {
+  final String name;
+  final String icon;
+  final double reduction;
+
+  const _SimulatorIntervention(this.name, this.icon, this.reduction);
+}
+
+List<_PatientState> _dedupePatients(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  final map = <String, _PatientState>{};
+
+  for (final doc in docs) {
+    final data = doc.data();
+    final id = _safeString(data['uid'], fallback: _safeString(data['patientId'], fallback: doc.id));
+    final item = _PatientState(
+      id: id,
+      name: _safeString(data['name'], fallback: 'Unnamed Patient'),
+      data: data,
+      updatedAt: _timestamp(data),
     );
 
-    // Draw line
-    for (int i = 0; i < values.length - 1; i++) {
-      final x1 = i * width;
-      final y1 = height - (values[i] * height);
-      final x2 = (i + 1) * width;
-      final y2 = height - (values[i + 1] * height);
-
-      canvas.drawLine(Offset(x1, y1), Offset(x2, y2), paint);
-    }
-
-    // Draw points
-    for (int i = 0; i < values.length; i += 5) {
-      final x = i * width;
-      final y = height - (values[i] * height);
-      canvas.drawCircle(Offset(x, y), 4, pointPaint);
+    final previous = map[id];
+    if (previous == null || item.updatedAt.isAfter(previous.updatedAt)) {
+      map[id] = item;
     }
   }
 
-  @override
-  bool shouldRepaint(TrajectoryChartPainter oldDelegate) => true;
+  final list = map.values.toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return list;
+}
+
+double _riskPercent(Map<String, dynamic> data) {
+  final raw = _toDouble(data['latestRiskScore'] ?? data['riskScore'] ?? data['risk']);
+  if (raw == null) return 0;
+  if (raw <= 1) return (raw * 100).clamp(0.0, 100.0);
+  return raw.clamp(0.0, 100.0);
+}
+
+DateTime _timestamp(Map<String, dynamic> data) {
+  final values = [data['timestamp'], data['lastCheckInDate'], data['updatedAt'], data['createdAt']];
+  for (final value in values) {
+    final date = _dateOf(value);
+    if (date != null) return date;
+  }
+  return DateTime.fromMillisecondsSinceEpoch(0);
+}
+
+DateTime? _dateOf(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  return null;
+}
+
+String _relative(DateTime? date) {
+  if (date == null) return 'No check-in';
+  final diff = DateTime.now().difference(date);
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+  if (diff.inHours < 24) return '${diff.inHours} hr ago';
+  return '${diff.inDays} d ago';
+}
+
+String _safeString(dynamic value, {String fallback = ''}) {
+  if (value is String && value.trim().isNotEmpty) return value.trim();
+  if (value is num) return value.toString();
+  return fallback;
+}
+
+double _confidencePercent(dynamic value) {
+  final parsed = _toDouble(value) ?? 0;
+  if (parsed <= 1) return (parsed * 100).clamp(0.0, 100.0);
+  return parsed.clamp(0.0, 100.0);
+}
+
+double? _toDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
 }

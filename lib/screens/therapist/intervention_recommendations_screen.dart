@@ -8,9 +8,9 @@ class InterventionRecommendationsScreen extends StatefulWidget {
   final String patientId;
 
   const InterventionRecommendationsScreen({
-    Key? key,
+    super.key,
     required this.patientId,
-  }) : super(key: key);
+  });
 
   @override
   State<InterventionRecommendationsScreen> createState() =>
@@ -599,7 +599,7 @@ class _InterventionRecommendationsScreenState
           ),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
-            value: _typeController.text.isEmpty ? null : _typeController.text,
+            initialValue: _typeController.text.isEmpty ? null : _typeController.text,
             onChanged: (value) {
               if (value != null) {
                 _typeController.text = value;

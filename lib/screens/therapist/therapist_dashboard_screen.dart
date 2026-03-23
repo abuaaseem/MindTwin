@@ -15,7 +15,7 @@ import 'treatment_report_screen.dart';
 import 'engagement_reminder_stats_screen.dart';
 
 class TherapistDashboardScreen extends StatefulWidget {
-  const TherapistDashboardScreen({Key? key}) : super(key: key);
+  const TherapistDashboardScreen({super.key});
 
   @override
   State<TherapistDashboardScreen> createState() => _TherapistDashboardScreenState();
@@ -182,8 +182,8 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
             },
             backgroundColor: AppTheme.cardDark,
             indicatorColor: AppTheme.primaryIndigo.withValues(alpha: 0.3),
-            leading: Padding(
-              padding: const EdgeInsets.all(16.0),
+            leading: const Padding(
+              padding: EdgeInsets.all(16.0),
               child: Column(
                 children: [
                   Icon(
@@ -191,8 +191,8 @@ class _TherapistDashboardScreenState extends State<TherapistDashboardScreen> {
                     size: 40,
                     color: AppTheme.primaryIndigo,
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
+                  SizedBox(height: 8),
+                  Text(
                     'MindTwin',
                     style: TextStyle(
                       fontSize: 12,

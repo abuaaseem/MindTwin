@@ -4,7 +4,7 @@ import '../../services/auth_service.dart';
 import 'auth_screen.dart';
 
 class PasswordRecoveryScreen extends StatefulWidget {
-  const PasswordRecoveryScreen({Key? key}) : super(key: key);
+  const PasswordRecoveryScreen({super.key});
 
   @override
   State<PasswordRecoveryScreen> createState() => _PasswordRecoveryScreenState();
@@ -331,7 +331,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: AppTheme.primaryIndigo),
+              borderSide: const BorderSide(color: AppTheme.primaryIndigo),
             ),
           ),
         ),

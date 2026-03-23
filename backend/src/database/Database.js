@@ -1,4 +1,12 @@
-const Database = require('better-sqlite3');
+let Database = null;
+try {
+  Database = require('better-sqlite3');
+} catch (error) {
+  console.warn(
+    '[Database] better-sqlite3 could not be loaded. Running without SQLite.',
+    error && error.message ? error.message : error
+  );
+}
 const path = require('path');
 const fs = require('fs');
 
@@ -15,17 +23,36 @@ class DatabaseService {
   }
 
   async initialize() {
+    if (!Database) {
+      console.warn('[Database] SQLite unavailable. Skipping local DB initialization.');
+      this.db = null;
+      return;
+    }
+
     const dbPath = path.join(__dirname, '../../mindtwin.db');
     console.log('Initializing database at:', dbPath);
-    
-    this.db = new Database(dbPath);
-    this.db.pragma('journal_mode = WAL');
-    
-    await this.createTables();
-    console.log('✅ Database initialized successfully');
+
+    try {
+      this.db = new Database(dbPath);
+      this.db.pragma('journal_mode = WAL');
+
+      await this.createTables();
+      console.log('✅ Database initialized successfully');
+    } catch (error) {
+      this.db = null;
+      console.warn(
+        '[Database] SQLite initialization failed. Continuing without SQLite.',
+        error && error.message ? error.message : error
+      );
+    }
   }
 
   async createTables() {
+    if (!this.db) {
+      console.warn('[Database] createTables skipped because SQLite is unavailable.');
+      return;
+    }
+
     const tables = [
       // Users table (both therapists and patients)
       `CREATE TABLE IF NOT EXISTS users (
@@ -414,6 +441,10 @@ class DatabaseService {
   }
 
   applyMigrations() {
+    if (!this.db) {
+      return;
+    }
+
     // Backfill columns added after initial deployment for shared chat read receipts.
     const sharedMessagesColumns = this.db
       .prepare('PRAGMA table_info(shared_messages)')

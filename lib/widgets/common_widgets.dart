@@ -9,12 +9,12 @@ class GlassContainer extends StatelessWidget {
   final double? height;
 
   const GlassContainer({
-    Key? key,
+    super.key,
     required this.child,
     this.padding,
     this.width,
     this.height,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +40,7 @@ class MedicalSlider extends StatelessWidget {
   final IconData? icon;
 
   const MedicalSlider({
-    Key? key,
+    super.key,
     required this.label,
     required this.value,
     required this.min,
@@ -49,7 +49,7 @@ class MedicalSlider extends StatelessWidget {
     required this.onChanged,
     this.unit,
     this.icon,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -107,9 +107,9 @@ class SOSButton extends StatefulWidget {
   final VoidCallback onPressed;
 
   const SOSButton({
-    Key? key,
+    super.key,
     required this.onPressed,
-  }) : super(key: key);
+  });
 
   @override
   State<SOSButton> createState() => _SOSButtonState();

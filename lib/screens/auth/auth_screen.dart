@@ -4,7 +4,7 @@ import '../../services/auth_service.dart';
 import 'password_recovery_screen.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({Key? key}) : super(key: key);
+  const AuthScreen({super.key});
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -160,7 +160,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                         );
                       },
-                      child: Text(
+                      child: const Text(
                         'Forgot Password?',
                         style: TextStyle(
                           color: AppTheme.primaryIndigo,
@@ -335,7 +335,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       isLogin
                           ? 'Don\'t have account? Sign up'
                           : 'Already have account? Sign in',
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: AppTheme.primaryIndigo,
                         fontSize: 14,
                       ),
@@ -393,7 +393,7 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
+              borderSide: const BorderSide(
                 color: AppTheme.primaryIndigo,
               ),
             ),

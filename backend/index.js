@@ -13,15 +13,21 @@ const clinicalRoutes = require('./src/routes/clinical');
 const realtimeRoutes = require('./src/routes/realtime');
 const chatRoutes = require('./src/routes/chat');
 const mlRoutes    = require('./src/routes/ml');
+const geminiRoutes = require('./src/routes/gemini');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
 app.use(cors({
-  origin: process.env.CORS_ORIGIN?.split(',') || ['http://localhost:3000'],
+  origin: function(origin, callback) {
+    callback(null, true);
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true
 }));
+app.options('*', cors());
 app.use(bodyParser.json({ limit: '50mb' }));
 app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
@@ -34,8 +40,7 @@ app.use((req, res, next) => {
 // Initialize database
 const db = Database.getInstance();
 db.initialize().catch(err => {
-  console.error('Database initialization failed:', err);
-  process.exit(1);
+  console.warn('Database initialization failed; continuing without SQLite:', err);
 });
 
 // Routes
@@ -48,6 +53,7 @@ app.use('/api/sync', syncRoutes);
 app.use('/api/clinical', clinicalRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/ml',   mlRoutes);
+app.use('/api/gemini', geminiRoutes);
 app.use('/api/realtime', realtimeRoutes);
 
 // Health check endpoint

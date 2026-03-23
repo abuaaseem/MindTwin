@@ -4,7 +4,7 @@ import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 
 class TreatmentResponseDashboard extends StatefulWidget {
-  const TreatmentResponseDashboard({Key? key}) : super(key: key);
+  const TreatmentResponseDashboard({super.key});
 
   @override
   State<TreatmentResponseDashboard> createState() =>
@@ -108,7 +108,7 @@ class _TreatmentResponseDashboardState extends State<TreatmentResponseDashboard>
           patientsInRemission++;
         }
         avgResponseRate += (data['treatmentResponse']['responsePercentage'] ?? 0) /
-            (_treatmentData.length > 0 ? _treatmentData.length : 1);
+            (_treatmentData.isNotEmpty ? _treatmentData.length : 1);
       }
     }
 

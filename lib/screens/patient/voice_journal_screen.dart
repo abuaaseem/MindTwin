@@ -10,7 +10,7 @@ import '../../services/auth_service.dart';
 import '../../services/database_service.dart';
 
 class VoiceJournalScreen extends StatefulWidget {
-  const VoiceJournalScreen({Key? key}) : super(key: key);
+  const VoiceJournalScreen({super.key});
 
   @override
   State<VoiceJournalScreen> createState() => _VoiceJournalScreenState();
@@ -309,7 +309,7 @@ class _VoiceJournalScreenState extends State<VoiceJournalScreen> {
                         ),
                       ],
                     ),
-                  )).toList(),
+                  )),
                 ],
               ),
           ],

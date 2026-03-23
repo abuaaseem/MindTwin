@@ -4,7 +4,7 @@ import '../../services/backend_api_service.dart';
 import '../../services/auth_service.dart';
 
 class EngagementReminderStatsScreen extends StatefulWidget {
-  const EngagementReminderStatsScreen({Key? key}) : super(key: key);
+  const EngagementReminderStatsScreen({super.key});
 
   @override
   State<EngagementReminderStatsScreen> createState() =>
@@ -162,7 +162,7 @@ class _EngagementReminderStatsScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Key Metrics',
             style: TextStyle(
               color: Colors.white,
@@ -301,7 +301,7 @@ class _EngagementReminderStatsScreenState
                   color: Colors.indigo.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Text(
+                child: const Text(
                   'All Patients',
                   style: TextStyle(
                     fontSize: 10,
@@ -483,7 +483,7 @@ class _EngagementReminderStatsScreenState
                           const SizedBox(width: 8),
                           Text(
                             freq.key,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
@@ -548,7 +548,7 @@ class _EngagementReminderStatsScreenState
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: Colors.green,
                   shape: BoxShape.circle,
                 ),

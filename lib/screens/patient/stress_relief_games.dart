@@ -12,9 +12,9 @@ class StressReliefGamesScreen extends StatelessWidget {
   final int riskPercentage;
 
   const StressReliefGamesScreen({
-    Key? key,
+    super.key,
     required this.riskPercentage,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +224,7 @@ class _GameTile extends StatelessWidget {
 }
 
 class BubblePopGame extends StatefulWidget {
-  const BubblePopGame({Key? key}) : super(key: key);
+  const BubblePopGame({super.key});
 
   @override
   State<BubblePopGame> createState() => _BubblePopGameState();
@@ -369,7 +369,7 @@ class _Bubble {
 }
 
 class ZenFlowGame extends StatefulWidget {
-  const ZenFlowGame({Key? key}) : super(key: key);
+  const ZenFlowGame({super.key});
 
   @override
   State<ZenFlowGame> createState() => _ZenFlowGameState();
@@ -532,7 +532,7 @@ class _ZenFlowPainter extends CustomPainter {
 }
 
 class InfiniteSpinnerGame extends StatefulWidget {
-  const InfiniteSpinnerGame({Key? key}) : super(key: key);
+  const InfiniteSpinnerGame({super.key});
 
   @override
   State<InfiniteSpinnerGame> createState() => _InfiniteSpinnerGameState();
@@ -651,7 +651,7 @@ class _InfiniteSpinnerGameState extends State<InfiniteSpinnerGame>
 }
 
 class BreathingNebulaGame extends StatefulWidget {
-  const BreathingNebulaGame({Key? key}) : super(key: key);
+  const BreathingNebulaGame({super.key});
 
   @override
   State<BreathingNebulaGame> createState() => _BreathingNebulaGameState();
@@ -774,7 +774,7 @@ class _BreathingNebulaGameState extends State<BreathingNebulaGame>
 }
 
 class SoundscapeMixerGame extends StatefulWidget {
-  const SoundscapeMixerGame({Key? key}) : super(key: key);
+  const SoundscapeMixerGame({super.key});
 
   @override
   State<SoundscapeMixerGame> createState() => _SoundscapeMixerGameState();

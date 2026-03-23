@@ -14,7 +14,7 @@ import '../chat/chat_screen.dart';
 class PatientDetailsScreen extends StatefulWidget {
   final Patient patient;
 
-  const PatientDetailsScreen({Key? key, required this.patient}) : super(key: key);
+  const PatientDetailsScreen({super.key, required this.patient});
 
   @override
   State<PatientDetailsScreen> createState() => _PatientDetailsScreenState();

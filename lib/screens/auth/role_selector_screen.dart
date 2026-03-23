@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
 class RoleSelectorScreen extends StatelessWidget {
-  const RoleSelectorScreen({Key? key}) : super(key: key);
+  const RoleSelectorScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +26,7 @@ class RoleSelectorScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // Logo
-                  Icon(
+                  const Icon(
                     Icons.psychology,
                     size: 100,
                     color: AppTheme.primaryIndigo,

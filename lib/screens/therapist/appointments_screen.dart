@@ -9,7 +9,7 @@ import '../../services/database_service.dart';
 import '../../services/auth_service.dart';
 
 class AppointmentsScreen extends StatefulWidget {
-  const AppointmentsScreen({Key? key}) : super(key: key);
+  const AppointmentsScreen({super.key});
 
   @override
   State<AppointmentsScreen> createState() => _AppointmentsScreenState();
@@ -452,15 +452,15 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                         color: AppTheme.primaryIndigo.withValues(alpha: 0.3),
                       ),
                     ),
-                    child: Row(
+                    child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.videocam_rounded,
                           size: 16,
                           color: AppTheme.primaryIndigo,
                         ),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Text(
                           'Virtual Session',
                           style: TextStyle(
@@ -680,7 +680,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                   style: TextStyle(color: Colors.white70)),
               const SizedBox(height: 8),
               DropdownButtonFormField<Patient>(
-                value: _selectedPatient,
+                initialValue: _selectedPatient,
                 dropdownColor: AppTheme.backgroundDark,
                 decoration: InputDecoration(
                   filled: true,
@@ -705,7 +705,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                   style: TextStyle(color: Colors.white70)),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                value: _selectedType,
+                initialValue: _selectedType,
                 dropdownColor: AppTheme.backgroundDark,
                 decoration: InputDecoration(
                   filled: true,
@@ -754,8 +754,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               lastDate:
                                   DateTime.now().add(const Duration(days: 365)),
                             );
-                            if (date != null)
+                            if (date != null) {
                               setState(() => _selectedDate = date);
+                            }
                           },
                           icon: const Icon(Icons.calendar_today),
                           label:
@@ -781,8 +782,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                               context: context,
                               initialTime: _selectedTime,
                             );
-                            if (time != null)
+                            if (time != null) {
                               setState(() => _selectedTime = time);
+                            }
                           },
                           icon: const Icon(Icons.access_time),
                           label: Text(_selectedTime.format(context)),

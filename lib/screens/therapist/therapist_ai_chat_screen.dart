@@ -10,11 +10,11 @@ class TherapistAIChatScreen extends StatefulWidget {
   final String patientName;
 
   const TherapistAIChatScreen({
-    Key? key,
+    super.key,
     required this.therapistId,
     required this.patientId,
     required this.patientName,
-  }) : super(key: key);
+  });
 
   @override
   State<TherapistAIChatScreen> createState() => _TherapistAIChatScreenState();
@@ -63,7 +63,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
         .map((m) => '${m.role}: ${m.message}')
         .toList();
 
-      final aiText = await _geminiService.generateResponse(
+      final aiText = await _geminiService.generateResponseAdvanced(
         systemPrompt:
           'You are an AI clinical assistant helping therapists. '
           'Provide evidence-based recommendations. Be concise and professional. '
@@ -107,8 +107,8 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
         backgroundColor: AppTheme.cardDark,
         title: Text('Clinical Assistant - ${widget.patientName}'),
         elevation: 2,
-        actions: [
-          const SizedBox(width: 12),
+        actions: const [
+          SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -120,7 +120,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
               color: AppTheme.riskRed.withValues(alpha: 0.2),
               child: Row(
                 children: [
-                  Icon(Icons.error_outline, color: AppTheme.riskRed),
+                  const Icon(Icons.error_outline, color: AppTheme.riskRed),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -199,7 +199,7 @@ class _TherapistAIChatScreenState extends State<TherapistAIChatScreen> {
                                 children: [
                                   Text(
                                     message.message,
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 15,
                                       height: 1.4,

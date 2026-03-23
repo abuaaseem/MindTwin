@@ -4,7 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../services/backend_api_service.dart';
 
 class DeliveryTimelineScreen extends StatefulWidget {
-  const DeliveryTimelineScreen({Key? key}) : super(key: key);
+  const DeliveryTimelineScreen({super.key});
 
   @override
   State<DeliveryTimelineScreen> createState() => _DeliveryTimelineScreenState();

@@ -6,7 +6,7 @@ import '../../services/database_service.dart';
 import '../../services/auth_service.dart';
 
 class ClinicalAlertsDashboard extends StatefulWidget {
-  const ClinicalAlertsDashboard({Key? key}) : super(key: key);
+  const ClinicalAlertsDashboard({super.key});
 
   @override
   State<ClinicalAlertsDashboard> createState() =>

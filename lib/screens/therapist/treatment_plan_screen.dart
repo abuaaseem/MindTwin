@@ -11,7 +11,7 @@ import '../../services/backend_api_service.dart';
 class TreatmentPlanScreen extends StatefulWidget {
   final Patient patient;
 
-  const TreatmentPlanScreen({Key? key, required this.patient}) : super(key: key);
+  const TreatmentPlanScreen({super.key, required this.patient});
 
   @override
   State<TreatmentPlanScreen> createState() => _TreatmentPlanScreenState();
@@ -198,7 +198,7 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
               ),
               if (plan.medicationNotes != null) ...[
                 const SizedBox(height: 12),
-                Text('Medication Notes:', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                const Text('Medication Notes:', style: TextStyle(color: Colors.white70, fontSize: 12)),
                 Text(plan.medicationNotes!, style: const TextStyle(color: Colors.white)),
               ],
             ],
@@ -211,7 +211,7 @@ class _TreatmentPlanScreenState extends State<TreatmentPlanScreen> {
             [],
           ),
           const SizedBox(height: 8),
-          ...plan.goals.map((goal) => _buildGoalCard(goal)).toList(),
+          ...plan.goals.map((goal) => _buildGoalCard(goal)),
           
           const SizedBox(height: 24),
           
@@ -591,7 +591,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
   bool _includesIndividual = true;
   bool _includesGroup = false;
   bool _includesMedication = false;
-  List<TreatmentGoal> _goals = [];
+  final List<TreatmentGoal> _goals = [];
 
   @override
   Widget build(BuildContext context) {
@@ -673,7 +673,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
                       const Text('Treatment Approach *', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: _treatmentApproach,
+                        initialValue: _treatmentApproach,
                         dropdownColor: AppTheme.backgroundDark,
                         decoration: InputDecoration(
                           filled: true,
@@ -700,7 +700,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
                                 const Text('Frequency', style: TextStyle(color: Colors.white70)),
                                 const SizedBox(height: 8),
                                 DropdownButtonFormField<String>(
-                                  value: _sessionFrequency,
+                                  initialValue: _sessionFrequency,
                                   dropdownColor: AppTheme.backgroundDark,
                                   decoration: InputDecoration(
                                     filled: true,
@@ -725,7 +725,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
                                 const Text('Duration (weeks)', style: TextStyle(color: Colors.white70)),
                                 const SizedBox(height: 8),
                                 DropdownButtonFormField<int>(
-                                  value: _estimatedDurationWeeks,
+                                  initialValue: _estimatedDurationWeeks,
                                   dropdownColor: AppTheme.backgroundDark,
                                   decoration: InputDecoration(
                                     filled: true,
@@ -807,7 +807,7 @@ class _TreatmentPlanFormDialogState extends State<_TreatmentPlanFormDialog> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      ..._goals.map((goal) => _buildGoalItem(goal)).toList(),
+                      ..._goals.map((goal) => _buildGoalItem(goal)),
                       const SizedBox(height: 32),
                     ],
                   ),

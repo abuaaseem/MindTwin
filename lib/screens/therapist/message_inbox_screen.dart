@@ -6,7 +6,7 @@ import '../../services/auth_service.dart';
 import '../chat/chat_screen.dart';
 
 class MessageInboxScreen extends StatefulWidget {
-  const MessageInboxScreen({Key? key}) : super(key: key);
+  const MessageInboxScreen({super.key});
 
   @override
   State<MessageInboxScreen> createState() => _MessageInboxScreenState();
@@ -224,12 +224,12 @@ class _MessageInboxScreenState extends State<MessageInboxScreen> {
                           Row(
                             children: [
                               if (lastTherapistRead)
-                                Row(
+                                const Row(
                                   children: [
                                     Icon(Icons.check_circle,
                                         size: 14,
                                         color: AppTheme.safeGreen),
-                                    const SizedBox(width: 4),
+                                    SizedBox(width: 4),
                                     Text('Read',
                                         style: TextStyle(
                                           color: AppTheme.safeGreen,

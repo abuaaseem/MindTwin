@@ -1,207 +1,234 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../../widgets/risk_pulse_card.dart';
-import '../../models/patient.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../chat/chat_screen.dart';
+import 'patient_detail_screen.dart';
 
 class PatientsTab extends StatefulWidget {
-  const PatientsTab({Key? key}) : super(key: key);
+  const PatientsTab({super.key});
 
   @override
   State<PatientsTab> createState() => _PatientsTabState();
 }
 
 class _PatientsTabState extends State<PatientsTab> {
-  String _searchQuery = '';
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
-    // Always read directly from FirebaseAuth — never from a cached service layer.
-    final therapistUid = FirebaseAuth.instance.currentUser?.uid;
+    final therapistId = FirebaseAuth.instance.currentUser?.uid;
 
-    if (therapistUid == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('My Patients')),
-        body: const Center(
-          child: Text(
-            'Not signed in. Please log in as a therapist.',
-            style: TextStyle(color: Colors.white70),
-          ),
+    if (therapistId == null) {
+      return _PatientShell(
+        child: _CenteredInfo(
+          icon: Icons.lock_outline_rounded,
+          title: 'Therapist Session Required',
+          subtitle: 'Please sign in to load your patient roster.',
         ),
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Patients'),
-        // Show the therapist UID in a subtle subtitle so you can verify it.
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(20),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              'Your ID: $therapistUid',
-              style: const TextStyle(fontSize: 10, color: Colors.white38),
-            ),
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          // Search bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: TextField(
-              onChanged: (v) => setState(() => _searchQuery = v.toLowerCase()),
-              decoration: InputDecoration(
-                hintText: 'Search patients...',
-                prefixIcon: const Icon(Icons.search),
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ),
-          // Real-time patient list via Firestore snapshot stream
-          Expanded(
-            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('users')
-                  .where('role', isEqualTo: 'patient')
-                  .where('therapistId', isEqualTo: therapistUid)
-                  .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return _buildErrorState(snapshot.error.toString(), therapistUid);
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+    final usersQuery = FirebaseFirestore.instance
+        .collection('users')
+        .where('role', isEqualTo: 'patient')
+        .where('therapistId', isEqualTo: therapistId)
+        .snapshots();
 
-                final docs = snapshot.data?.docs ?? [];
-                debugPrint(
-                    '[PatientsTab] Stream: ${docs.length} patients for therapistUid=$therapistUid');
+    return _PatientShell(
+      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: usersQuery,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const _CenteredInfo(
+              icon: Icons.sync_rounded,
+              title: 'Loading Patients',
+              subtitle: 'Fetching assigned patients in real-time...',
+              isLoading: true,
+            );
+          }
 
-                // Build Patient models
-                var patients = docs.map((doc) {
-                  final data = doc.data();
-                  final wellbeing =
-                      (data['wellbeingScore'] as num?)?.toDouble() ?? 50.0;
-                  final riskScore = (100.0 - wellbeing) / 100.0;
-                  return Patient(
-                    id: doc.id,
-                    name: data['name'] as String? ?? 'Unknown',
-                    email: data['email'] as String? ?? '',
-                    age: (data['age'] as num?)?.toInt() ?? 0,
-                    therapistId: data['therapistId'] as String?,
-                    currentRiskScore: riskScore,
-                    riskScore: riskScore,
-                    wellbeingScore: wellbeing,
-                    lastUpdated: DateTime.now().toIso8601String(),
-                    createdAt: DateTime.now(),
-                    lastCheckIn: DateTime.now(),
-                  );
-                }).toList();
+          final docs = snapshot.data?.docs ?? const [];
+          final patients = _dedupeAndSortPatients(docs);
 
-                // Apply search filter
-                if (_searchQuery.isNotEmpty) {
-                  patients = patients
-                      .where((p) =>
-                          p.name.toLowerCase().contains(_searchQuery) ||
-                          p.email.toLowerCase().contains(_searchQuery))
-                      .toList();
-                }
+          final filtered = _search.trim().isEmpty
+              ? patients
+              : patients
+                  .where((p) => p.name.toLowerCase().contains(_search.toLowerCase()))
+                  .toList();
 
-                // Sort highest risk first
-                patients.sort(
-                    (a, b) => b.currentRiskScore.compareTo(a.currentRiskScore));
+          if (snapshot.hasError && patients.isEmpty) {
+            return const _CenteredInfo(
+              icon: Icons.error_outline_rounded,
+              title: 'Unable To Load Patients',
+              subtitle: 'No patient data is available right now.',
+              tint: AppTheme.riskRed,
+            );
+          }
 
-                // Build a sentiment lookup map so the itemBuilder can add
-                // emotion badges without extra per-patient Firestore queries.
-                final sentimentMap = <String, Map<String, dynamic>>{};
-                for (final doc in docs) {
-                  final d = doc.data();
-                  sentimentMap[doc.id] = {
-                    'emotion': d['latestSentimentEmotion'] as String?,
-                    'score':   (d['latestSentimentScore'] as num?)?.toInt(),
-                    'crisis':  d['latestCrisisKeywords']  as bool? ?? false,
-                    'label':   d['latestSentimentLabel']  as String?,
-                  };
-                }
-
-                if (patients.isEmpty) {
-                  return _buildEmptyState(therapistUid);
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  itemCount: patients.length,
-                  itemBuilder: (context, index) {
-                    final patient  = patients[index];
-                    final sentiment = sentimentMap[patient.id] ?? {};
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          RiskPulseCard(patient: patient),
-                          _buildSentimentBadge(sentiment),
-                        ],
-                      ),
-                    );
+          return Column(
+            children: [
+              _PatientsHeader(totalCount: patients.length),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: TextField(
+                  onChanged: (value) {
+                    setState(() {
+                      _search = value;
+                    });
                   },
-                );
-              },
-            ),
-          ),
-        ],
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    hintText: 'Search by patient name',
+                    hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.46)),
+                    prefixIcon: Icon(Icons.search_rounded, color: Colors.white.withValues(alpha: 0.62)),
+                    filled: true,
+                    fillColor: AppTheme.cardDark,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppTheme.primaryIndigo),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: filtered.isEmpty
+                    ? _buildEmptyState(
+                        therapistId: therapistId,
+                        hasAnyPatient: patients.isNotEmpty,
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final patient = filtered[index];
+                          return _PatientCard(
+                            patient: patient,
+                            onViewDetails: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PatientDetailScreen(
+                                    patientId: patient.id,
+                                    initialName: patient.name,
+                                  ),
+                                ),
+                              );
+                            },
+                            onMessage: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ChatScreen(
+                                    otherUserId: patient.id,
+                                    otherUserName: patient.name,
+                                    isTherapist: true,
+                                  ),
+                                ),
+                              );
+                            },
+                            onAlert: () async {
+                              await _createUrgentAlert(
+                                therapistId: therapistId,
+                                patientId: patient.id,
+                                patientName: patient.name,
+                                riskScore: patient.riskPercent,
+                              );
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Urgent alert has been created.'),
+                                  backgroundColor: AppTheme.riskRed,
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildEmptyState(String therapistUid) {
+  Widget _buildEmptyState({
+    required String therapistId,
+    required bool hasAnyPatient,
+  }) {
+    if (hasAnyPatient && _search.trim().isNotEmpty) {
+      return const _CenteredInfo(
+        icon: Icons.filter_alt_off_rounded,
+        title: 'No Matching Patients',
+        subtitle: 'Try a different search term.',
+      );
+    }
+
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: Container(
+        width: 520,
+        margin: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppTheme.cardDark,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.people_outline, size: 56, color: Colors.white38),
-            const SizedBox(height: 16),
+            const Icon(Icons.groups_rounded, color: Colors.white54, size: 46),
+            const SizedBox(height: 10),
             const Text(
               'No patients assigned yet',
               style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white70),
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Patients will appear here instantly once they\n'
-              'register and select you as their therapist.\n'
-              'No refresh needed — this updates automatically.',
+            const SizedBox(height: 6),
+            Text(
+              'Share your therapist ID with patients',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.white54),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.6),
+                fontSize: 13,
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.06),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white12),
+                color: AppTheme.backgroundDark,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
               ),
               child: Column(
                 children: [
-                  const Text('Share this with your patients:',
-                      style: TextStyle(fontSize: 11, color: Colors.white38)),
+                  Text(
+                    'Therapist ID',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   SelectableText(
-                    therapistUid,
+                    therapistId,
                     style: const TextStyle(
-                        fontSize: 11,
-                        color: Colors.white60,
-                        fontFamily: 'monospace'),
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -212,129 +239,88 @@ class _PatientsTabState extends State<PatientsTab> {
     );
   }
 
-  // ── Sentiment badge helpers ──────────────────────────────────────────────
+  Future<void> _createUrgentAlert({
+    required String therapistId,
+    required String patientId,
+    required String patientName,
+    required double riskScore,
+  }) async {
+    await FirebaseFirestore.instance.collection('crisis_events').add({
+      'therapistId': therapistId,
+      'patientId': patientId,
+      'patientName': patientName,
+      'severity': riskScore >= 75 ? 'critical' : 'high',
+      'matchedPhrases': ['Manual therapist escalation'],
+      'notes': 'Urgent therapist alert initiated from Patients tab.',
+      'acknowledged': false,
+      'timestamp': FieldValue.serverTimestamp(),
+    });
+  }
+}
 
-  /// Returns a badge strip showing emotion, sentiment score, and crisis alert
-  /// beneath each patient card. Returns [SizedBox.shrink] when no sentiment
-  /// data has been collected for the patient yet.
-  Widget _buildSentimentBadge(Map<String, dynamic> sentiment) {
-    final emotion = sentiment['emotion'] as String?;
-    final score   = sentiment['score']   as int?;
-    final crisis  = sentiment['crisis']  as bool? ?? false;
+class _PatientShell extends StatelessWidget {
+  final Widget child;
 
-    // Nothing to show yet
-    if (emotion == null && !crisis) return const SizedBox.shrink();
+  const _PatientShell({required this.child});
 
-    // Score-based colour: green > 60, yellow 40-60, red < 40
-    Color scoreColor = Colors.grey;
-    if (score != null) {
-      if (score > 60)      scoreColor = const Color(0xFF22c55e);
-      else if (score >= 40) scoreColor = const Color(0xFFf59e0b);
-      else                  scoreColor = const Color(0xFFef4444);
-    }
-    final badgeColor = crisis ? const Color(0xFFef4444) : scoreColor;
-
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color:  badgeColor.withOpacity(0.10),
-        borderRadius: const BorderRadius.only(
-          bottomLeft:  Radius.circular(12),
-          bottomRight: Radius.circular(12),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF0A0A0F), Color(0xFF10131C)],
         ),
-        border: Border.all(color: badgeColor.withOpacity(0.30)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // Left side: crisis warning OR emotion emoji + label
-          if (crisis) ...[
-            const Icon(Icons.warning_amber_rounded,
-                color: Color(0xFFef4444), size: 15),
-            const SizedBox(width: 5),
-            const Text(
-              '⚠️ Crisis Keywords Detected',
-              style: TextStyle(
-                color: Color(0xFFef4444),
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ] else if (emotion != null) ...[
-            Text(
-              '${_emotionEmoji(emotion)} ${_capitalise(emotion)}',
-              style: TextStyle(
-                color: scoreColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-          // Right side: numeric score chip
-          if (score != null)
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: badgeColor.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(10),
-              ),
+      child: child,
+    );
+  }
+}
+
+class _PatientsHeader extends StatelessWidget {
+  final int totalCount;
+
+  const _PatientsHeader({required this.totalCount});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.cardDark,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        ),
+        child: Row(
+          children: [
+            const Expanded(
               child: Text(
-                'Score: $score',
+                'My Patients',
                 style: TextStyle(
-                  color: badgeColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  String _emotionEmoji(String? emotion) {
-    switch (emotion) {
-      case 'happy':   return '😊';
-      case 'sad':     return '😔';
-      case 'anxious': return '😰';
-      case 'angry':   return '😡';
-      case 'hopeful': return '🌟';
-      case 'fearful': return '😨';
-      default:        return '💭';
-    }
-  }
-
-  String _capitalise(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
-  Widget _buildErrorState(String error, String therapistUid) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
-            const SizedBox(height: 12),
-            const Text(
-              'Failed to load patients',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.redAccent),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              error,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'therapistUid: $therapistUid',
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppTheme.backgroundDark,
+                borderRadius: BorderRadius.circular(100),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+              ),
+              child: Text(
+                '$totalCount Patients',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
@@ -343,3 +329,337 @@ class _PatientsTabState extends State<PatientsTab> {
   }
 }
 
+class _PatientCard extends StatelessWidget {
+  final _PatientUI patient;
+  final VoidCallback onViewDetails;
+  final VoidCallback onMessage;
+  final VoidCallback onAlert;
+
+  const _PatientCard({
+    required this.patient,
+    required this.onViewDetails,
+    required this.onMessage,
+    required this.onAlert,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final riskColor = _riskColor(patient.riskPercent);
+    final riskLabel = _riskLabel(patient.riskPercent);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: riskColor.withValues(alpha: 0.2),
+                child: Text(
+                  patient.name.isNotEmpty ? patient.name[0].toUpperCase() : 'P',
+                  style: TextStyle(
+                    color: riskColor,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      patient.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Risk: ${patient.riskPercent.toStringAsFixed(0)}% $riskLabel ${_riskEmoji(patient.riskPercent)}',
+                      style: TextStyle(
+                        color: riskColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Emotion: ${patient.latestMood}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.76),
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Last check-in: ${patient.lastCheckInRelative}',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.65),
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Streak: 🔥 ${patient.streak} days',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _ActionBtn(label: 'View Details', onTap: onViewDetails),
+              _ActionBtn(label: 'Message', onTap: onMessage),
+              _ActionBtn(label: 'Alert', onTap: onAlert, tint: AppTheme.riskRed),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionBtn extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final Color? tint;
+
+  const _ActionBtn({
+    required this.label,
+    required this.onTap,
+    this.tint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tint ?? AppTheme.primaryIndigo;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.5)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CenteredInfo extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color? tint;
+  final bool isLoading;
+
+  const _CenteredInfo({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.tint,
+    this.isLoading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tint ?? AppTheme.primaryIndigo;
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppTheme.cardDark,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isLoading)
+              const CircularProgressIndicator(color: AppTheme.primaryIndigo)
+            else
+              Icon(icon, color: color, size: 34),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.62),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PatientUI {
+  final String id;
+  final String name;
+  final double riskPercent;
+  final String latestMood;
+  final String lastCheckInRelative;
+  final int streak;
+  final DateTime sortingTime;
+
+  const _PatientUI({
+    required this.id,
+    required this.name,
+    required this.riskPercent,
+    required this.latestMood,
+    required this.lastCheckInRelative,
+    required this.streak,
+    required this.sortingTime,
+  });
+}
+
+List<_PatientUI> _dedupeAndSortPatients(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  final map = <String, _PatientUI>{};
+
+  for (final doc in docs) {
+    final data = doc.data();
+    final id = _safeString(data['uid'], fallback: _safeString(data['patientId'], fallback: doc.id));
+    final name = _safeString(data['name'], fallback: 'Unnamed Patient');
+    final risk = _riskPercent(data);
+    final checkInDate = _readDate(data['lastCheckInDate']) ?? _readDate(data['timestamp']) ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+    final item = _PatientUI(
+      id: id,
+      name: name,
+      riskPercent: risk,
+      latestMood: _safeString(data['latestMood'], fallback: 'Unknown'),
+      lastCheckInRelative: _relativeTime(checkInDate),
+      streak: _readInt(data['streak']),
+      sortingTime: checkInDate,
+    );
+
+    final old = map[id];
+    if (old == null || item.sortingTime.isAfter(old.sortingTime)) {
+      map[id] = item;
+    }
+  }
+
+  final items = map.values.toList()
+    ..sort((a, b) {
+      final riskCmp = b.riskPercent.compareTo(a.riskPercent);
+      if (riskCmp != 0) return riskCmp;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+  return items;
+}
+
+int _readInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value) ?? 0;
+  return 0;
+}
+
+String _safeString(dynamic value, {String fallback = ''}) {
+  if (value is String && value.trim().isNotEmpty) return value.trim();
+  if (value is num) return value.toString();
+  return fallback;
+}
+
+DateTime? _readDate(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  return null;
+}
+
+double _riskPercent(Map<String, dynamic> data) {
+  final raw = data['latestRiskScore'] ?? data['riskScore'] ?? data['risk'];
+  final asNum = _toDouble(raw);
+  if (asNum == null) {
+    final wellbeing = _toDouble(data['wellbeingScore']);
+    if (wellbeing != null) {
+      return (100 - wellbeing).clamp(0.0, 100.0);
+    }
+    return 0;
+  }
+  if (asNum <= 1) return (asNum * 100).clamp(0.0, 100.0);
+  return asNum.clamp(0.0, 100.0);
+}
+
+String _riskLabel(double risk) {
+  if (risk >= 75) return 'Critical';
+  if (risk >= 50) return 'High';
+  if (risk >= 25) return 'Moderate';
+  return 'Low';
+}
+
+String _riskEmoji(double risk) {
+  if (risk >= 75) return '😟';
+  if (risk >= 50) return '😣';
+  if (risk >= 25) return '😐';
+  return '🙂';
+}
+
+Color _riskColor(double risk) {
+  if (risk >= 75) return AppTheme.riskRed;
+  if (risk >= 50) return const Color(0xFFE37A42);
+  if (risk >= 25) return AppTheme.warningAmber;
+  return AppTheme.safeGreen;
+}
+
+String _relativeTime(DateTime date) {
+  final diff = DateTime.now().difference(date);
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} minutes ago';
+  if (diff.inHours < 24) return '${diff.inHours} hours ago';
+  if (diff.inDays < 7) return '${diff.inDays} days ago';
+  return '${(diff.inDays / 7).floor()} weeks ago';
+}
+
+double? _toDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
+}

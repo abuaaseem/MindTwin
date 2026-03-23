@@ -4,7 +4,7 @@ import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 
 class EngagementMonitoringDashboard extends StatefulWidget {
-  const EngagementMonitoringDashboard({Key? key}) : super(key: key);
+  const EngagementMonitoringDashboard({super.key});
 
   @override
   State<EngagementMonitoringDashboard> createState() =>
@@ -162,24 +162,24 @@ class _EngagementMonitoringDashboardState
             height: 32,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              gradient: LinearGradient(
+              gradient: const LinearGradient(
                 colors: [
                   Colors.green,
-                  const Color(0xFFFFA726),
+                  Color(0xFFFFA726),
                   Colors.orange,
                   Colors.red,
                 ],
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Low (0)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
-                  const Text('Medium (30)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
-                  const Text('High (50)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
-                  const Text('Critical (70)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                  Text('Low (0)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                  Text('Medium (30)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                  Text('High (50)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                  Text('Critical (70)', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),

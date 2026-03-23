@@ -224,7 +224,7 @@ class AdvancedClinicalAIService {
     }
 
     if (score >= 85 || log.anxietyLevel >= 8) {
-      return InterventionDecision(
+      return const InterventionDecision(
         type: InterventionType.psychiatristReferral,
         title: 'Immediate clinician escalation',
         rationale: 'RL policy prioritizes therapist escalation for sustained high-risk states.',
@@ -232,7 +232,7 @@ class AdvancedClinicalAIService {
     }
 
     if (cbtReward >= breathingReward && score >= 55) {
-      return InterventionDecision(
+      return const InterventionDecision(
         type: InterventionType.groupTherapy,
         title: 'Guided CBT reframe sequence',
         rationale: 'Policy selected CBT based on better reward history for moderate-risk patterns.',
@@ -240,14 +240,14 @@ class AdvancedClinicalAIService {
     }
 
     if (breathingReward >= cbtReward) {
-      return InterventionDecision(
+      return const InterventionDecision(
         type: InterventionType.callPatient,
         title: '3-minute regulation protocol',
         rationale: 'Policy selected breathing regulation due to better short-term reward trends.',
       );
     }
 
-    return InterventionDecision(
+    return const InterventionDecision(
       type: InterventionType.groupTherapy,
       title: 'Cognitive stabilizer routine',
       rationale: 'Policy selected a balanced intervention from current state-action values.',
@@ -260,7 +260,7 @@ class AdvancedClinicalAIService {
     required InterventionDecision intervention,
   }) {
     if (score >= 90) {
-      return CompanionResponse(
+      return const CompanionResponse(
         message:
             'I can see this is very intense right now. I am escalating this to your therapist and staying with you step by step.',
         cbtExercise: 'Name 5 things you can see, 4 you can feel, 3 you can hear, 2 you can smell, 1 you can taste.',
@@ -268,7 +268,7 @@ class AdvancedClinicalAIService {
     }
 
     if (score >= 70) {
-      return CompanionResponse(
+      return const CompanionResponse(
         message:
             'You are carrying a heavy load today. We can reduce the pressure together with one focused action now.',
         cbtExercise:
@@ -277,7 +277,7 @@ class AdvancedClinicalAIService {
     }
 
     if (log.moodScore >= 7 && score < 40) {
-      return CompanionResponse(
+      return const CompanionResponse(
         message:
             'Strong check-in today. Keep momentum with one recovery habit before bedtime.',
         cbtExercise: 'Write 3 wins from today and one coping strategy that helped.',
@@ -383,7 +383,7 @@ class AdvancedClinicalAIService {
         'Known rationale: $reason';
 
     try {
-      return await _geminiService.generateResponse(
+      return await _geminiService.generateResponseAdvanced(
         systemPrompt:
             'You are an AI clinical assistant helping therapists. Provide concise, evidence-based reasoning.',
         userPrompt: prompt,

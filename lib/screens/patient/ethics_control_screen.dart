@@ -9,7 +9,7 @@ import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 
 class EthicsControlScreen extends StatefulWidget {
-  const EthicsControlScreen({Key? key}) : super(key: key);
+  const EthicsControlScreen({super.key});
 
   @override
   State<EthicsControlScreen> createState() => _EthicsControlScreenState();
@@ -443,7 +443,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppTheme.primaryIndigo,
+            activeThumbColor: AppTheme.primaryIndigo,
           ),
         ],
       ),
@@ -545,7 +545,7 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
           build: (context) => [
             pw.Header(
               level: 0,
-              child: pw.Text('MindTwin Patient Data Export', style: pw.TextStyle(fontSize: 22)),
+              child: pw.Text('MindTwin Patient Data Export', style: const pw.TextStyle(fontSize: 22)),
             ),
             pw.Text('Generated: ${generatedAt.toIso8601String()}'),
             pw.Text('User ID: $userId'),
@@ -706,11 +706,11 @@ class _EthicsControlScreenState extends State<EthicsControlScreen> {
           'Privacy Policy',
           style: TextStyle(color: Colors.white),
         ),
-        content: SingleChildScrollView(
+        content: const SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
-            children: const [
+            children: [
               Text(
                 '🔒 Your Privacy Matters',
                 style: TextStyle(

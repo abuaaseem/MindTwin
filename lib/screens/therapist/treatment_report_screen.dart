@@ -8,10 +8,10 @@ class TreatmentReportScreen extends StatefulWidget {
   final String patientName;
 
   const TreatmentReportScreen({
-    Key? key,
+    super.key,
     required this.patientId,
     required this.patientName,
-  }) : super(key: key);
+  });
 
   @override
   State<TreatmentReportScreen> createState() => _TreatmentReportScreenState();
@@ -556,11 +556,11 @@ class _TreatmentReportScreenState extends State<TreatmentReportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.info_rounded, color: Colors.blue, size: 18),
-              const SizedBox(width: 8),
-              const Text(
+              Icon(Icons.info_rounded, color: Colors.blue, size: 18),
+              SizedBox(width: 8),
+              Text(
                 'About Clinical Reports',
                 style: TextStyle(
                   color: Colors.blue,

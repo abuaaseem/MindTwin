@@ -1,1041 +1,1166 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'dart:async';
+
 import '../../core/theme/app_theme.dart';
-import '../../services/advanced_clinical_ai_service.dart';
-import '../../services/backend_api_service.dart';
-import '../../services/database_service.dart';
-import '../../services/ml_analysis_service.dart';
-import '../../services/ml_risk_service.dart';
-import '../../services/notification_service.dart';
-import '../../models/crisis_alert.dart';
-import '../chat/chat_screen.dart';
+import 'appointments_screen.dart';
+import 'patients_tab.dart';
+import 'real_time_alerts_center_screen.dart';
+import 'simulator_tab.dart';
 
-class DashboardTab extends StatefulWidget {
-  const DashboardTab({Key? key}) : super(key: key);
-
-  @override
-  State<DashboardTab> createState() => _DashboardTabState();
-}
-
-class _DashboardTabState extends State<DashboardTab> {
-  late final DatabaseService _dbService;
-  late final MLAnalysisService _mlService;
-  late final MlRiskService _riskService;
-  late final AdvancedClinicalAIService _advancedService;
-  late final BackendApiService _backendApiService;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  late Timer _updateTimer;
-  
-  int _totalPatients = 0;
-  int _highRiskCount = 0;
-  int _monitorCount = 0;
-  int _emergencyCount = 0;
-  double _interventionSuccessRate = 0;
-  Map<String, double> _wearableRiskSignals = const {};
-  List<Map<String, dynamic>> _remoteEntries = const [];
-  bool _remoteSyncEnabled = false;
-  List<CrisisAlert> _recentAlerts = [];
-  Map<String, dynamic> _patientAnalysis = {};
-  Map<String, RiskPrediction> _patientRiskPredictions = const {};
-  final Set<String> _seenPendingAlertIds = <String>{};
-  String? _firestoreError;
-  StreamSubscription<QuerySnapshot>? _patientStreamSub;
-  StreamSubscription<QuerySnapshot>? _logsStreamSub;
-
-  @override
-  void initState() {
-    super.initState();
-    _dbService = DatabaseService();
-    _mlService = MLAnalysisService();
-    _riskService = MlRiskService();
-    _advancedService = AdvancedClinicalAIService();
-    _backendApiService = BackendApiService();
-    _setupFirestoreStreams();
-    _loadMetrics();
-    _startRealtimeUpdates();
-  }
-
-  void _setupFirestoreStreams() {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) {
-      debugPrint('[DashboardTab] _setupFirestoreStreams: no current user');
-      return;
-    }
-    debugPrint('[DashboardTab] Setting up Firestore streams for uid=$uid');
-
-    // Stream 1: real-time patient count
-    _patientStreamSub = _firestore
-        .collection('users')
-        .where('role', isEqualTo: 'patient')
-        .where('therapistId', isEqualTo: uid)
-        .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      debugPrint('[DashboardTab] Patient stream: ${snap.docs.length} patients');
-      setState(() {
-        _totalPatients = snap.docs.length;
-        _firestoreError = null;
-      });
-    }, onError: (e) {
-      debugPrint('[DashboardTab] Patient stream error: $e');
-      if (mounted) setState(() => _firestoreError = e.toString());
-    });
-
-    // Stream 2: real-time daily logs → risk counters + check-in cards
-    _logsStreamSub = _firestore
-        .collection('daily_logs')
-        .where('therapistId', isEqualTo: uid)
-        .snapshots()
-        .listen((snap) {
-      if (!mounted) return;
-      int highRisk = 0, emergency = 0, monitor = 0;
-      final entries = <Map<String, dynamic>>[];
-      final sortedDocs = snap.docs.map((d) => d.data()).toList()
-        ..sort((a, b) {
-          final ta = a['timestamp'];
-          final tb = b['timestamp'];
-          if (ta is Timestamp && tb is Timestamp) return tb.compareTo(ta);
-          return 0;
-        });
-      for (final log in sortedDocs) {
-        final wellbeing = (log['wellbeingScore'] as num?)?.toDouble() ?? 50.0;
-        final riskScore = 100.0 - wellbeing;
-        if (riskScore >= 80) {
-          emergency++;
-        } else if (riskScore >= 50) {
-          highRisk++;
-        } else if (riskScore >= 30) {
-          monitor++;
-        }
-        if (entries.length < 8) {
-          entries.add({
-            'risk_score': riskScore,
-            'risk_state': riskScore >= 80
-                ? 'Emergency'
-                : (riskScore >= 50 ? 'High Risk' : 'Stable'),
-            'mood_score': log['moodScore'] ?? 0,
-            'sleep_hours': log['sleepHours'] ?? 0,
-            'anxiety_level': 5,
-            'energy_level': log['energyLevel'] ?? 0,
-            'heart_rate': 0,
-            'activity_level': 0,
-            'screen_time_hours': 0,
-            'wellbeing_score': wellbeing,
-            'intervention_title': '',
-            'notes': log['patientId'] ?? '',
-            'explainability': const [],
-          });
-        }
-      }
-      setState(() {
-        _highRiskCount = highRisk;
-        _emergencyCount = emergency;
-        _monitorCount = monitor;
-        _remoteEntries = entries;
-      });
-    }, onError: (e) {
-      debugPrint('[DashboardTab] Logs stream error: $e');
-    });
-  }
-
-  Future<void> _loadMetrics() async {
-    try {
-      // Streams already handle _totalPatients, _highRiskCount, _emergencyCount,
-      // _monitorCount, _remoteEntries in real-time.
-      // This periodic job handles local DB + backend API supplemental data.
-      final highRisk = await _dbService.getHighRiskPatients();
-      final sosAlerts = await _dbService.getAllCrisisAlerts();
-      final interventionSuccessRate =
-          await _advancedService.computeInterventionSuccessRate();
-      final wearableRiskSignals =
-          await _advancedService.summarizeWearableRiskSignals();
-      final remote =
-          await _backendApiService.fetchSharedTherapistDashboard(limit: 100);
-
-      final pendingAlerts =
-          sosAlerts.where((e) => e.status == 'pending').toList();
-      for (final alert in pendingAlerts) {
-        if (!_seenPendingAlertIds.contains(alert.id)) {
-          _seenPendingAlertIds.add(alert.id);
-          await NotificationService.showSosAlert(
-            patientName: alert.patientName,
-            reason: alert.reason,
-          );
-        }
-      }
-
-      final analysisMap = <String, dynamic>{};
-      final predictionMap = <String, RiskPrediction>{};
-      for (final patient in highRisk) {
-        try {
-          final analysis = await _mlService.analyzePatientHealth(patient.id);
-          analysisMap[patient.id] = analysis;
-        } catch (e) {
-          debugPrint('Error analyzing patient ${patient.id}: $e');
-        }
-      }
-
-      final patientIds = <String>{
-        ...highRisk.map((p) => p.id),
-        ..._remoteEntries
-            .map((entry) => (entry['notes'] ?? '').toString())
-            .where((id) => id.isNotEmpty),
-      };
-
-      for (final id in patientIds.take(12)) {
-        try {
-          final prediction = await _riskService.predictRisk(id);
-          predictionMap[id] = prediction;
-        } catch (e) {
-          debugPrint('Error predicting 7-day risk for $id: $e');
-        }
-      }
-
-      if (mounted) {
-        final remoteSummary = (remote['summary'] is Map<String, dynamic>)
-            ? remote['summary'] as Map<String, dynamic>
-            : <String, dynamic>{};
-        final remoteEntries = (remote['entries'] is List)
-            ? (remote['entries'] as List)
-                .whereType<Map>()
-                .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
-                .cast<Map<String, dynamic>>()
-                .toList()
-            : <Map<String, dynamic>>[];
-
-        setState(() {
-          // Use stream-provided counts as-is; only fill in from backend
-          // if the Firestore streams haven't delivered data yet.
-          if (_totalPatients == 0) {
-            _totalPatients =
-                (remoteSummary['totalPatients'] as num?)?.toInt() ??
-                    highRisk.length;
-          }
-          if (_highRiskCount == 0) {
-            _highRiskCount =
-                (remoteSummary['highRiskCount'] as num?)?.toInt() ??
-                    highRisk.length;
-          }
-          if (_remoteEntries.isEmpty && remoteEntries.isNotEmpty) {
-            _remoteEntries = remoteEntries.take(8).toList();
-          }
-          _interventionSuccessRate = interventionSuccessRate;
-          _wearableRiskSignals = wearableRiskSignals;
-          _remoteSyncEnabled = _backendApiService.isConfigured;
-          _recentAlerts = pendingAlerts.take(5).toList();
-          _patientAnalysis = analysisMap;
-          _patientRiskPredictions = predictionMap;
-        });
-      }
-    } catch (e) {
-      debugPrint('Error loading metrics: $e');
-    }
-  }
-
-  void _startRealtimeUpdates() {
-    // Use 30s instead of 3s to avoid hammering Firestore on every tick.
-    _updateTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _loadMetrics();
-    });
-  }
+class DashboardTab extends StatelessWidget {
+  const DashboardTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+    final therapistId = FirebaseAuth.instance.currentUser?.uid;
+
+    if (therapistId == null) {
+      return _DashboardShell(
+        child: _CenteredStateCard(
+          icon: Icons.lock_outline_rounded,
+          title: 'Authentication Required',
+          subtitle: 'Please sign in as therapist to view the clinical dashboard.',
+        ),
+      );
+    }
+
+    final usersRef = FirebaseFirestore.instance.collection('users');
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: usersRef.doc(therapistId).snapshots(),
+      builder: (context, therapistSnapshot) {
+        final therapistName = _safeString(therapistSnapshot.data?.data()?['name'], fallback: 'Therapist');
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: usersRef
+              .where('role', isEqualTo: 'patient')
+              .where('therapistId', isEqualTo: therapistId)
+              .snapshots(),
+          builder: (context, patientsSnapshot) {
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('crisis_events')
+                  .where('therapistId', isEqualTo: therapistId)
+                  .where('acknowledged', isEqualTo: false)
+                  .snapshots(),
+              builder: (context, crisisSnapshot) {
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('daily_logs')
+                      .where('therapistId', isEqualTo: therapistId)
+                      .limit(300)
+                      .snapshots(),
+                  builder: (context, logsSnapshot) {
+                    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance
+                          .collection('daily_logs')
+                          .where('therapistId', isEqualTo: therapistId)
+                          .limit(30)
+                          .snapshots(),
+                      builder: (context, moodTrendSnapshot) {
+                        final isLoading = therapistSnapshot.connectionState == ConnectionState.waiting ||
+                            patientsSnapshot.connectionState == ConnectionState.waiting ||
+                            crisisSnapshot.connectionState == ConnectionState.waiting ||
+                            logsSnapshot.connectionState == ConnectionState.waiting ||
+                            moodTrendSnapshot.connectionState == ConnectionState.waiting;
+
+                        if (isLoading) {
+                          return _DashboardShell(
+                            child: _CenteredStateCard(
+                              icon: Icons.autorenew_rounded,
+                              title: 'Loading Clinical Data',
+                              subtitle: 'Syncing patient streams and risk analytics...',
+                              isLoading: true,
+                            ),
+                          );
+                        }
+
+                        final patientDocs = patientsSnapshot.data?.docs ?? const [];
+                        final crisisDocs = crisisSnapshot.data?.docs ?? const [];
+                        final logDocs = logsSnapshot.data?.docs ?? const [];
+                        final moodDocs = moodTrendSnapshot.data?.docs ?? const [];
+
+                        final hasAnyData = patientDocs.isNotEmpty || crisisDocs.isNotEmpty || logDocs.isNotEmpty;
+                        final hasStreamError = therapistSnapshot.hasError ||
+                            patientsSnapshot.hasError ||
+                            crisisSnapshot.hasError ||
+                            logsSnapshot.hasError ||
+                            moodTrendSnapshot.hasError;
+
+                        if (hasStreamError && !hasAnyData) {
+                          return _DashboardShell(
+                            child: _CenteredStateCard(
+                              icon: Icons.error_outline_rounded,
+                              title: 'Unable To Load Dashboard',
+                              subtitle: 'No data is available right now. Please retry in a moment.',
+                              tint: AppTheme.riskRed,
+                            ),
+                          );
+                        }
+
+                        final patients = _dedupePatients(patientDocs);
+                        final logsByPatient = _groupLogsByPatient(logDocs);
+                        final sortedMoodLogs = moodDocs
+                            .map((doc) => doc.data())
+                            .toList()
+                          ..sort((a, b) => _readTimestamp(b).compareTo(_readTimestamp(a)));
+
+                        final totalPatients = patients.length;
+                        final highRiskToday = patients.where((p) => _readRiskPercent(p.data) >= 50).length;
+                        final checkedInToday = patients.where((p) => _isToday(_readDate(p.data['lastCheckInDate']))).length;
+                        final crisisAlerts = crisisDocs.length;
+
+                        final riskBuckets = _riskBucketCounts(patients);
+                        final moodSeries = _buildMoodSeries(sortedMoodLogs);
+
+                        return _DashboardShell(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _DashboardHeader(therapistName: therapistName),
+                                const SizedBox(height: 14),
+                                if (crisisAlerts > 0)
+                                  _CrisisAlertBanner(
+                                    alertCount: crisisAlerts,
+                                    onTap: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const RealTimeAlertsCenterScreen(),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                if (crisisAlerts > 0) const SizedBox(height: 12),
+                                _SummaryGrid(
+                                  cards: [
+                                    _SummaryCardData(
+                                      icon: Icons.groups_rounded,
+                                      title: 'Total Patients',
+                                      value: '$totalPatients',
+                                      subtitle: 'Assigned caseload',
+                                      color: Colors.white,
+                                    ),
+                                    _SummaryCardData(
+                                      icon: Icons.warning_amber_rounded,
+                                      title: 'High Risk Today',
+                                      value: '$highRiskToday',
+                                      subtitle: 'Risk score >= 50%',
+                                      color: AppTheme.warningAmber,
+                                    ),
+                                    _SummaryCardData(
+                                      icon: Icons.verified_rounded,
+                                      title: 'Checked In Today',
+                                      value: '$checkedInToday',
+                                      subtitle: 'Daily compliance',
+                                      color: AppTheme.safeGreen,
+                                    ),
+                                    _SummaryCardData(
+                                      icon: Icons.crisis_alert_rounded,
+                                      title: 'Crisis Alerts',
+                                      value: '$crisisAlerts',
+                                      subtitle: 'Unacknowledged',
+                                      color: AppTheme.riskRed,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                _SectionCard(
+                                  title: 'Patient Risk Overview',
+                                  child: patients.isEmpty
+                                      ? const _InlineMutedState(
+                                          text: 'No patients assigned to this therapist yet.',
+                                        )
+                                      : Column(
+                                          children: patients.map((patient) {
+                                            final patientId = patient.id;
+                                            final patientName = _safeString(patient.data['name'], fallback: 'Unnamed Patient');
+                                            final risk = _readRiskPercent(patient.data);
+                                            final moodLabel = _safeString(patient.data['latestMood'], fallback: 'Unknown');
+                                            final lastCheckin = _relativeTime(_readDate(patient.data['lastCheckInDate']));
+                                            final logs = logsByPatient[patientId] ?? const <Map<String, dynamic>>[];
+                                            final trend = _riskTrend(logs);
+
+                                            return _RiskRow(
+                                              name: patientName,
+                                              riskPercent: risk,
+                                              emotion: moodLabel,
+                                              lastCheckIn: lastCheckin,
+                                              trend: trend,
+                                            );
+                                          }).toList(),
+                                        ),
+                                ),
+                                const SizedBox(height: 16),
+                                _SectionCard(
+                                  title: 'Patient Risk Distribution',
+                                  child: _RiskBarChart(bucketCounts: riskBuckets),
+                                ),
+                                const SizedBox(height: 16),
+                                _SectionCard(
+                                  title: 'Emotion Trend (Last 30 Days)',
+                                  child: _MoodLineChart(points: moodSeries),
+                                ),
+                                const SizedBox(height: 16),
+                                _SectionCard(
+                                  title: 'Quick Actions',
+                                  child: _QuickActions(
+                                    onPatients: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => const PatientsTab()),
+                                      );
+                                    },
+                                    onAlerts: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const RealTimeAlertsCenterScreen(),
+                                        ),
+                                      );
+                                    },
+                                    onSimulator: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => const SimulatorTab()),
+                                      );
+                                    },
+                                    onAppointments: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => const AppointmentsScreen()),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _DashboardShell extends StatelessWidget {
+  final Widget child;
+
+  const _DashboardShell({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF090A10),
+            Color(0xFF0F111A),
+            Color(0xFF0A0A0F),
+          ],
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _DashboardHeader extends StatelessWidget {
+  final String therapistName;
+
+  const _DashboardHeader({required this.therapistName});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Firestore error banner
-          if (_firestoreError != null)
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.orange.shade800,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.warning_amber_rounded,
-                      color: Colors.white, size: 18),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Firestore sync error: $_firestoreError',
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white, size: 16),
-                    onPressed: () => setState(() => _firestoreError = null),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-            ),
-          // Header
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
             children: [
-              Text(
-                'Therapist Intelligence Dashboard',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Crisis prediction, wearable trends, and intervention outcomes',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  fontSize: 14,
+              const Expanded(
+                child: Text(
+                  '🧠 MindTwin',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
               Text(
-                _remoteSyncEnabled
-                    ? 'Cloud sync active (Clinic: ${_backendApiService.clinicCode})'
-                    : 'Cloud sync disabled. Set MINDTWIN_API_BASE_URL and MINDTWIN_CLINIC_CODE.',
+                'Dr. $therapistName',
                 style: TextStyle(
-                  color: _remoteSyncEnabled ? AppTheme.safeGreen : AppTheme.warningAmber,
-                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.88),
+                  fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 28),
-
-          // Metrics Grid
-          GridView(
-            physics: const NeverScrollableScrollPhysics(),
-            shrinkWrap: true,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 0.9,
+          const SizedBox(height: 4),
+          Text(
+            'Clinical Dashboard',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.58),
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryGrid extends StatelessWidget {
+  final List<_SummaryCardData> cards;
+
+  const _SummaryGrid({required this.cards});
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      shrinkWrap: true,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 1.46,
+      ),
+      itemCount: cards.length,
+      itemBuilder: (context, index) {
+        final card = cards[index];
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.cardDark,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMetricCard(
-                'Total Patients',
-                _totalPatients.toString(),
-                Icons.groups_outlined,
-                AppTheme.primaryIndigo,
+              Row(
+                children: [
+                  Icon(card.icon, color: card.color, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      card.title,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.74),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              _buildMetricCard(
-                'High Risk',
-                _highRiskCount.toString(),
-                Icons.warning_amber,
-                _highRiskCount > 0 ? AppTheme.riskRed : AppTheme.safeGreen,
+              Text(
+                card.value,
+                style: TextStyle(
+                  color: card.color,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              _buildMetricCard(
-                'Emergency',
-                _emergencyCount.toString(),
-                Icons.notification_important_outlined,
-                _emergencyCount > 0 ? AppTheme.riskRed : AppTheme.safeGreen,
-              ),
-              _buildMetricCard(
-                'Monitor',
-                _monitorCount.toString(),
-                Icons.monitor_heart,
-                _monitorCount > 0 ? AppTheme.warningAmber : AppTheme.safeGreen,
+              Text(
+                card.subtitle,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.48),
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 32),
-
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppTheme.cardDark,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Clinical Analytics',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildMiniStat(
-                        label: 'Intervention Success',
-                        value: '${(_interventionSuccessRate * 100).toStringAsFixed(0)}%',
-                        color: AppTheme.safeGreen,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _buildMiniStat(
-                        label: 'Sleep Risk Signal',
-                        value: '${(_wearableRiskSignals['sleepRisk'] ?? 0).toStringAsFixed(0)}',
-                        color: AppTheme.warningAmber,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _buildMiniStat(
-                        label: 'Activity Risk Signal',
-                        value: '${(_wearableRiskSignals['activityRisk'] ?? 0).toStringAsFixed(0)}',
-                        color: AppTheme.primaryIndigo,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          if (_remoteEntries.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppTheme.cardDark,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Live Patient Check-ins (Cloud)',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  ..._remoteEntries.map((entry) {
-                    final score = ((entry['risk_score'] as num?) ?? 0).toDouble();
-                    final state = (entry['risk_state'] ?? 'Unknown').toString();
-                    final mood = ((entry['mood_score'] as num?) ?? 0).toDouble();
-                    final sleep = ((entry['sleep_hours'] as num?) ?? 0).toDouble();
-                    final anxiety = ((entry['anxiety_level'] as num?) ?? 0).toDouble();
-                    final energy = ((entry['energy_level'] as num?) ?? 0).toDouble();
-                    final hr = ((entry['heart_rate'] as num?) ?? 0).toDouble();
-                    final activity = ((entry['activity_level'] as num?) ?? 0).toDouble();
-                    final screen = ((entry['screen_time_hours'] as num?) ?? 0).toDouble();
-                    final wellbeing = ((entry['wellbeing_score'] as num?) ?? 0).toDouble();
-                    final intervention = (entry['intervention_title'] ?? '').toString();
-                    final notes = (entry['notes'] ?? '').toString();
-                    final explainability = (entry['explainability'] is List)
-                      ? (entry['explainability'] as List)
-                        .whereType<Map>()
-                        .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
-                        .cast<Map<String, dynamic>>()
-                        .toList()
-                      : const <Map<String, dynamic>>[];
-                    final topFactors = explainability
-                      .take(3)
-                      .map((f) => '${f['factor'] ?? 'factor'} ${((f['contributionPercent'] as num?) ?? 0).toStringAsFixed(0)}%')
-                      .join(', ');
-                    final color = score >= 90
-                        ? AppTheme.riskRed
-                        : (score >= 70 ? AppTheme.warningAmber : AppTheme.safeGreen);
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: color.withValues(alpha: 0.35)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  (entry['patient_name'] ?? 'Patient').toString(),
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                              Text(
-                                (entry['created_at'] ?? '').toString().split('T').first,
-                                style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.55)),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Risk ${score.toStringAsFixed(0)} - $state | Wellbeing ${wellbeing.toStringAsFixed(0)}%',
-                            style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.82)),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Mood ${mood.toStringAsFixed(1)} | Sleep ${sleep.toStringAsFixed(1)}h | Anxiety ${anxiety.toStringAsFixed(1)} | Energy ${energy.toStringAsFixed(1)}',
-                            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.7)),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'HR ${hr.toStringAsFixed(0)} bpm | Activity ${activity.toStringAsFixed(1)} | Screen ${screen.toStringAsFixed(1)}h',
-                            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.7)),
-                          ),
-                          if (intervention.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'Intervention: $intervention',
-                              style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.78)),
-                            ),
-                          ],
-                          if (topFactors.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'Factors: $topFactors',
-                              style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.62)),
-                            ),
-                          ],
-                          if (notes.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              'Notes: $notes',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.6)),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          if (_remoteEntries.isNotEmpty) const SizedBox(height: 24),
-
-          if (_patientRiskPredictions.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppTheme.cardDark,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '7-Day Patient Risk Forecast',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  ..._patientRiskPredictions.entries.map((entry) {
-                    final patientId = entry.key;
-                    final prediction = entry.value;
-                    final day3 = prediction.prediction7Days.length >= 3
-                        ? prediction.prediction7Days[2]
-                        : prediction.riskScore;
-                    final worsening = prediction.trend == 'declining';
-                    final predictedHighIn3Days = day3 >= 65;
-                    final cardColor = prediction.riskLevel == 'critical'
-                        ? AppTheme.riskRed
-                        : (prediction.riskLevel == 'high'
-                            ? Colors.orange
-                            : (prediction.riskLevel == 'moderate'
-                                ? AppTheme.warningAmber
-                                : AppTheme.safeGreen));
-
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: cardColor.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: cardColor.withValues(alpha: 0.35)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Patient ${patientId.substring(0, patientId.length > 8 ? 8 : patientId.length)}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${prediction.riskScore}% ${prediction.riskLevel.toUpperCase()}',
-                                style: TextStyle(
-                                  color: cardColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '7-day: ${prediction.prediction7Days.join('  ')}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white.withValues(alpha: 0.75),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Trend: ${prediction.trend}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: worsening ? AppTheme.riskRed : AppTheme.safeGreen,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Model: ${prediction.source} • Confidence ${(prediction.confidence * 100).toStringAsFixed(0)}%',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: Colors.white.withValues(alpha: 0.65),
-                            ),
-                          ),
-                          if (worsening || predictedHighIn3Days) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              '⚠️ Predicted High Risk in 3 days',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppTheme.riskRed,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          if (_patientRiskPredictions.isNotEmpty) const SizedBox(height: 24),
-
-          // ML-Powered High-Risk Patient Analysis
-          if (_patientAnalysis.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'AI Patient Analysis',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                ..._patientAnalysis.entries.map((entry) {
-                  final analysis = entry.value;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.cardDark,
-                      border: Border.all(
-                        color: _getRiskBorderColor(analysis.riskLevel),
-                        width: 2,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Risk Level: ${analysis.riskLevel}',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: _getRiskTextColor(analysis.riskLevel),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Risk Score: ${(analysis.riskScore * 100).toStringAsFixed(1)}%',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  'Trend: ${analysis.trendDirection}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: analysis.trendSlope < -0.02
-                                        ? AppTheme.safeGreen
-                                        : (analysis.trendSlope > 0.02
-                                            ? AppTheme.riskRed
-                                            : Colors.white70),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Wellbeing: ${analysis.wellbeingIndex.toStringAsFixed(1)}%',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryIndigo.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            analysis.recommendation,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                        if (analysis.patterns.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            'Patterns:',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          ...analysis.patterns.take(2).map((pattern) => Text(
-                                '• $pattern',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white70,
-                                ),
-                              )),
-                        ],
-                      ],
-                    ),
-                  );
-                }),
-                const SizedBox(height: 32),
-              ],
-            ),
-
-          // Active SOS Alerts
-          if (_recentAlerts.isNotEmpty)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Active Crisis Alerts',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 16),
-                ..._recentAlerts.map((alert) => Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardDark,
-                    border: Border.all(
-                      color: alert.status == 'pending'
-                          ? AppTheme.riskRed.withValues(alpha: 0.5)
-                          : Colors.white.withValues(alpha: 0.1),
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            alert.reason,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.riskRed,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppTheme.riskRed.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              alert.severity,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.riskRed,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Patient: ${alert.patientName} (${alert.patientId})',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Reported: ${alert.timestamp.toIso8601String().split('T')[0]}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () async {
-                                await _dbService.updateCrisisAlertStatus(
-                                  alert.id,
-                                  'resolved',
-                                  acknowledgedBy: 'therapist',
-                                );
-                                await _loadMetrics();
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('✅ Alert marked as resolved'),
-                                    backgroundColor: AppTheme.safeGreen,
-                                  ),
-                                );
-                              },
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                side: const BorderSide(
-                                  color: AppTheme.safeGreen,
-                                ),
-                              ),
-                              child: const Text(
-                                'Resolve',
-                                style: TextStyle(color: AppTheme.safeGreen),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => ChatScreen(
-                                      otherUserId: alert.patientId,
-                                      otherUserName: alert.patientName,
-                                      isTherapist: true,
-                                    ),
-                                  ),
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.primaryIndigo,
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                              ),
-                              child: const Text('Contact'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                )).toList(),
-              ],
-            )
-          else
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppTheme.cardDark,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.check_circle,
-                    size: 48,
-                    color: AppTheme.safeGreen.withValues(alpha: 0.5),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'All Clear',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.safeGreen,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'No active crisis alerts',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white.withValues(alpha: 0.5),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 32),
-
-          // Quick Actions
-          Text(
-            'Quick Actions',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 12),
-          ElevatedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.person_add),
-            label: const Text('Add New Patient'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryIndigo,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
+}
 
-  Widget _buildMetricCard(
-    String label,
-    String value,
-    IconData icon,
-    Color accentColor,
-  ) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.cardDark,
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.3),
-        ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            size: 30,
-            color: accentColor,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.white.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: accentColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+class _SummaryCardData {
+  final IconData icon;
+  final String title;
+  final String value;
+  final String subtitle;
+  final Color color;
 
-  Widget _buildMiniStat({
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 14),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
+  const _SummaryCardData({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.subtitle,
+    required this.color,
+  });
+}
 
-  Color _getRiskBorderColor(String riskLevel) {
-    switch (riskLevel) {
-      case 'Critical':
-        return AppTheme.riskRed;
-      case 'High':
-        return Colors.orange;
-      case 'Moderate':
-        return Colors.amber;
-      case 'Low':
-        return AppTheme.safeGreen;
-      default:
-        return Colors.white30;
-    }
-  }
+class _CrisisAlertBanner extends StatelessWidget {
+  final int alertCount;
+  final VoidCallback onTap;
 
-  Color _getRiskTextColor(String riskLevel) {
-    switch (riskLevel) {
-      case 'Critical':
-        return AppTheme.riskRed;
-      case 'High':
-        return Colors.orange;
-      case 'Moderate':
-        return Colors.amber;
-      case 'Low':
-        return AppTheme.safeGreen;
-      default:
-        return Colors.white70;
-    }
-  }
+  const _CrisisAlertBanner({
+    required this.alertCount,
+    required this.onTap,
+  });
 
   @override
-  void dispose() {
-    _updateTimer.cancel();
-    _patientStreamSub?.cancel();
-    _logsStreamSub?.cancel();
-    super.dispose();
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.riskRed.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.riskRed, width: 1.2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '🚨 $alertCount Crisis Alert(s) Detected',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Tap to view →',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.84),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
+}
+
+class _SectionCard extends StatelessWidget {
+  final String title;
+  final Widget child;
+
+  const _SectionCard({
+    required this.title,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.cardDark,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _RiskRow extends StatelessWidget {
+  final String name;
+  final double riskPercent;
+  final String emotion;
+  final String lastCheckIn;
+  final _TrendDirection trend;
+
+  const _RiskRow({
+    required this.name,
+    required this.riskPercent,
+    required this.emotion,
+    required this.lastCheckIn,
+    required this.trend,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final riskColor = _riskColor(riskPercent);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: AppTheme.backgroundDark,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: riskColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(color: riskColor.withValues(alpha: 0.5)),
+                ),
+                child: Text(
+                  '${riskPercent.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    color: riskColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(
+              emotion,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.8),
+                fontSize: 12,
+              ),
+            ),
+          ),
+          Expanded(
+            flex: 4,
+            child: Row(
+              children: [
+                Icon(
+                  _trendIcon(trend),
+                  color: _trendColor(trend),
+                  size: 14,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    lastCheckIn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.62),
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RiskBarChart extends StatelessWidget {
+  final Map<String, int> bucketCounts;
+
+  const _RiskBarChart({required this.bucketCounts});
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = const ['Low', 'Moderate', 'High', 'Critical'];
+    final values = labels.map((key) => (bucketCounts[key] ?? 0).toDouble()).toList();
+    final maxY = (values.fold<double>(0, (a, b) => a > b ? a : b) + 1).clamp(1, 200).toDouble();
+
+    return SizedBox(
+      height: 220,
+      child: BarChart(
+        BarChartData(
+          maxY: maxY,
+          alignment: BarChartAlignment.spaceAround,
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            horizontalInterval: 1,
+            getDrawingHorizontalLine: (value) {
+              return FlLine(
+                color: Colors.white.withValues(alpha: 0.09),
+                strokeWidth: 1,
+              );
+            },
+          ),
+          titlesData: FlTitlesData(
+            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 28,
+                getTitlesWidget: (value, meta) {
+                  return Text(
+                    value.toInt().toString(),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.6),
+                      fontSize: 10,
+                    ),
+                  );
+                },
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                getTitlesWidget: (value, meta) {
+                  final i = value.toInt();
+                  if (i < 0 || i >= labels.length) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      labels[i],
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.76),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          borderData: FlBorderData(show: false),
+          barGroups: List.generate(values.length, (index) {
+            final color = switch (index) {
+              0 => AppTheme.safeGreen,
+              1 => AppTheme.warningAmber,
+              2 => const Color(0xFFE37A42),
+              _ => AppTheme.riskRed,
+            };
+            return BarChartGroupData(
+              x: index,
+              barRods: [
+                BarChartRodData(
+                  toY: values[index],
+                  width: 24,
+                  color: color,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ],
+            );
+          }),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoodLineChart extends StatelessWidget {
+  final List<FlSpot> points;
+
+  const _MoodLineChart({required this.points});
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.isEmpty) {
+      return const _InlineMutedState(text: 'No mood logs available for the last 30 days.');
+    }
+
+    return SizedBox(
+      height: 230,
+      child: LineChart(
+        LineChartData(
+          minY: 0,
+          maxY: 10,
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            horizontalInterval: 2,
+            getDrawingHorizontalLine: (value) => FlLine(
+              color: Colors.white.withValues(alpha: 0.1),
+              strokeWidth: 1,
+            ),
+          ),
+          borderData: FlBorderData(show: false),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 26,
+                interval: (points.length / 5).clamp(1, 7).toDouble(),
+                getTitlesWidget: (value, meta) {
+                  return Text(
+                    'D${value.toInt() + 1}',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.56),
+                      fontSize: 10,
+                    ),
+                  );
+                },
+              ),
+            ),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 28,
+                interval: 2,
+                getTitlesWidget: (value, meta) {
+                  return Text(
+                    value.toInt().toString(),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.58),
+                      fontSize: 10,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          lineBarsData: [
+            LineChartBarData(
+              spots: points,
+              isCurved: true,
+              color: AppTheme.accentCyan,
+              barWidth: 3,
+              dotData: FlDotData(
+                show: true,
+                getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+                  radius: 2.4,
+                  color: AppTheme.accentCyan,
+                  strokeWidth: 1,
+                  strokeColor: Colors.white.withValues(alpha: 0.8),
+                ),
+              ),
+              belowBarData: BarAreaData(
+                show: true,
+                color: AppTheme.accentCyan.withValues(alpha: 0.15),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActions extends StatelessWidget {
+  final VoidCallback onPatients;
+  final VoidCallback onAlerts;
+  final VoidCallback onSimulator;
+  final VoidCallback onAppointments;
+
+  const _QuickActions({
+    required this.onPatients,
+    required this.onAlerts,
+    required this.onSimulator,
+    required this.onAppointments,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        _QuickActionButton(label: '👥 View Patients', onTap: onPatients),
+        _QuickActionButton(label: '🔔 Alerts', onTap: onAlerts),
+        _QuickActionButton(label: '🧪 Simulator', onTap: onSimulator),
+        _QuickActionButton(label: '📅 Appointments', onTap: onAppointments),
+      ],
+    );
+  }
+}
+
+class _QuickActionButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _QuickActionButton({
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppTheme.backgroundDark,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CenteredStateCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color? tint;
+  final bool isLoading;
+
+  const _CenteredStateCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.tint,
+    this.isLoading = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tint ?? AppTheme.primaryIndigo;
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppTheme.cardDark,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isLoading)
+              const CircularProgressIndicator(color: AppTheme.primaryIndigo)
+            else
+              Icon(icon, color: color, size: 34),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.62),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InlineMutedState extends StatelessWidget {
+  final String text;
+
+  const _InlineMutedState({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppTheme.backgroundDark,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.56),
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+}
+
+class _PatientLite {
+  final String id;
+  final Map<String, dynamic> data;
+
+  const _PatientLite({
+    required this.id,
+    required this.data,
+  });
+}
+
+enum _TrendDirection { up, down, flat }
+
+List<_PatientLite> _dedupePatients(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+  final map = <String, _PatientLite>{};
+  for (final doc in docs) {
+    final data = doc.data();
+    final id = _patientIdFromUserDoc(doc.id, data);
+    final current = map[id];
+    if (current == null || _readTimestamp(data).isAfter(_readTimestamp(current.data))) {
+      map[id] = _PatientLite(id: id, data: data);
+    }
+  }
+
+  final result = map.values.toList()
+    ..sort((a, b) => _safeString(a.data['name']).toLowerCase().compareTo(_safeString(b.data['name']).toLowerCase()));
+  return result;
+}
+
+Map<String, List<Map<String, dynamic>>> _groupLogsByPatient(
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+) {
+  final grouped = <String, List<Map<String, dynamic>>>{};
+  for (final doc in docs) {
+    final data = doc.data();
+    final patientId = _safeString(
+      data['patientId'] ?? data['uid'] ?? data['userId'],
+      fallback: doc.id,
+    );
+    grouped.putIfAbsent(patientId, () => <Map<String, dynamic>>[]).add(data);
+  }
+
+  for (final entry in grouped.entries) {
+    entry.value.sort((a, b) => _readTimestamp(b).compareTo(_readTimestamp(a)));
+    if (entry.value.length > 5) {
+      grouped[entry.key] = entry.value.take(5).toList();
+    }
+  }
+  return grouped;
+}
+
+Map<String, int> _riskBucketCounts(List<_PatientLite> patients) {
+  final counts = <String, int>{
+    'Low': 0,
+    'Moderate': 0,
+    'High': 0,
+    'Critical': 0,
+  };
+
+  for (final patient in patients) {
+    final risk = _readRiskPercent(patient.data);
+    if (risk < 25) {
+      counts['Low'] = (counts['Low'] ?? 0) + 1;
+    } else if (risk < 50) {
+      counts['Moderate'] = (counts['Moderate'] ?? 0) + 1;
+    } else if (risk < 75) {
+      counts['High'] = (counts['High'] ?? 0) + 1;
+    } else {
+      counts['Critical'] = (counts['Critical'] ?? 0) + 1;
+    }
+  }
+
+  return counts;
+}
+
+List<FlSpot> _buildMoodSeries(List<Map<String, dynamic>> logs) {
+  if (logs.isEmpty) {
+    return const [];
+  }
+
+  final grouped = <String, List<double>>{};
+
+  for (final log in logs) {
+    final mood = _toDouble(log['moodScore']);
+    if (mood == null) continue;
+    final date = _readTimestamp(log);
+    final key = '${date.year}-${date.month}-${date.day}';
+    grouped.putIfAbsent(key, () => <double>[]).add(mood.clamp(0.0, 10.0));
+  }
+
+  final entries = grouped.entries.toList()
+    ..sort((a, b) {
+      final aDate = DateTime.tryParse('${a.key}T00:00:00') ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = DateTime.tryParse('${b.key}T00:00:00') ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return aDate.compareTo(bDate);
+    });
+
+  return List.generate(entries.length, (index) {
+    final list = entries[index].value;
+    final avg = list.isEmpty ? 0.0 : list.reduce((a, b) => a + b) / list.length;
+    return FlSpot(index.toDouble(), avg);
+  });
+}
+
+String _patientIdFromUserDoc(String docId, Map<String, dynamic> data) {
+  final uid = _safeString(data['uid']);
+  final patientId = _safeString(data['patientId']);
+  if (uid.isNotEmpty) return uid;
+  if (patientId.isNotEmpty) return patientId;
+  return docId;
+}
+
+_TrendDirection _riskTrend(List<Map<String, dynamic>> logs) {
+  if (logs.length < 2) {
+    return _TrendDirection.flat;
+  }
+
+  final latest = _readRiskPercent(logs[0]);
+  final previous = _readRiskPercent(logs[1]);
+  final delta = latest - previous;
+
+  if (delta > 3) return _TrendDirection.up;
+  if (delta < -3) return _TrendDirection.down;
+  return _TrendDirection.flat;
+}
+
+IconData _trendIcon(_TrendDirection trend) {
+  switch (trend) {
+    case _TrendDirection.up:
+      return Icons.arrow_upward_rounded;
+    case _TrendDirection.down:
+      return Icons.arrow_downward_rounded;
+    case _TrendDirection.flat:
+      return Icons.horizontal_rule_rounded;
+  }
+}
+
+Color _trendColor(_TrendDirection trend) {
+  switch (trend) {
+    case _TrendDirection.up:
+      return AppTheme.riskRed;
+    case _TrendDirection.down:
+      return AppTheme.safeGreen;
+    case _TrendDirection.flat:
+      return Colors.white70;
+  }
+}
+
+double _readRiskPercent(Map<String, dynamic> source) {
+  final value = _toDouble(source['latestRiskScore'] ?? source['riskScore'] ?? source['risk']);
+  if (value == null) {
+    final wellbeing = _toDouble(source['wellbeingScore']);
+    if (wellbeing != null) {
+      return (100 - wellbeing).clamp(0.0, 100.0);
+    }
+    return 0;
+  }
+  if (value <= 1) return (value * 100).clamp(0.0, 100.0);
+  return value.clamp(0.0, 100.0);
+}
+
+DateTime _readTimestamp(Map<String, dynamic> source) {
+  final candidates = [
+    source['timestamp'],
+    source['lastCheckInDate'],
+    source['updatedAt'],
+    source['createdAt'],
+  ];
+  for (final c in candidates) {
+    final parsed = _readDate(c);
+    if (parsed != null) return parsed;
+  }
+  return DateTime.fromMillisecondsSinceEpoch(0);
+}
+
+DateTime? _readDate(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  return null;
+}
+
+bool _isToday(DateTime? date) {
+  if (date == null) return false;
+  final now = DateTime.now();
+  return date.year == now.year && date.month == now.month && date.day == now.day;
+}
+
+String _relativeTime(DateTime? date) {
+  if (date == null) return 'No check-in';
+  final diff = DateTime.now().difference(date);
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+  if (diff.inHours < 24) return '${diff.inHours} hr ago';
+  if (diff.inDays < 7) return '${diff.inDays} day ago';
+  final weeks = (diff.inDays / 7).floor();
+  return '$weeks wk ago';
+}
+
+Color _riskColor(double riskPercent) {
+  if (riskPercent >= 75) return AppTheme.riskRed;
+  if (riskPercent >= 50) return const Color(0xFFE37A42);
+  if (riskPercent >= 25) return AppTheme.warningAmber;
+  return AppTheme.safeGreen;
+}
+
+String _safeString(dynamic value, {String fallback = ''}) {
+  if (value is String && value.trim().isNotEmpty) {
+    return value.trim();
+  }
+  if (value is num) return value.toString();
+  return fallback;
+}
+
+double? _toDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
 }

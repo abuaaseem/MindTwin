@@ -12,11 +12,11 @@ class RiskPulseCard extends StatefulWidget {
   final bool showPulse;
 
   const RiskPulseCard({
-    Key? key,
+    super.key,
     required this.patient,
     this.onTap,
     this.showPulse = true,
-  }) : super(key: key);
+  });
 
   @override
   State<RiskPulseCard> createState() => _RiskPulseCardState();
@@ -67,8 +67,9 @@ class _RiskPulseCardState extends State<RiskPulseCard>
 
   @override
   Widget build(BuildContext context) {
-    final riskColor = AppTheme.getRiskColor(widget.patient.currentRiskScore);
-    final riskPercentage = (widget.patient.currentRiskScore * 100).toInt();
+    final hasCheckIn = widget.patient.currentRiskScore >= 0;
+    final riskColor = _getRiskColor(widget.patient.currentRiskScore);
+    final riskPercentage = hasCheckIn ? (widget.patient.currentRiskScore * 100).toInt() : null;
     final riskLevel = _getRiskLevel(widget.patient.currentRiskScore);
 
     return GestureDetector(
@@ -117,15 +118,16 @@ class _RiskPulseCardState extends State<RiskPulseCard>
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            '$riskPercentage%',
-                            style: const TextStyle(
-                              fontSize: 24,
+                            hasCheckIn ? '$riskPercentage%' : 'No check-in yet',
+                            style: TextStyle(
+                              fontSize: hasCheckIn ? 24 : 11,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                             ),
+                            textAlign: TextAlign.center,
                           ),
                           Text(
-                            'RISK',
+                            hasCheckIn ? 'RISK' : 'NO DATA',
                             style: TextStyle(
                               fontSize: 10,
                               color: Colors.white.withValues(alpha: 0.7),
@@ -234,10 +236,19 @@ class _RiskPulseCardState extends State<RiskPulseCard>
   }
 
   String _getRiskLevel(double score) {
-    if (score >= 0.75) return 'CRITICAL';
-    if (score >= 0.50) return 'ELEVATED';
-    if (score >= 0.25) return 'MODERATE';
-    return 'LOW';
+    if (score < 0) return 'No Check-in';
+    if (score >= 0.75) return 'Critical';
+    if (score >= 0.50) return 'High Risk';
+    if (score >= 0.25) return 'Moderate';
+    return 'Low Risk';
+  }
+
+  Color _getRiskColor(double score) {
+    if (score < 0) return Colors.grey;
+    if (score >= 0.75) return AppTheme.riskRed;
+    if (score >= 0.50) return Colors.orange;
+    if (score >= 0.25) return AppTheme.warningAmber;
+    return AppTheme.safeGreen;
   }
 
   String _getLastCheckInText() {

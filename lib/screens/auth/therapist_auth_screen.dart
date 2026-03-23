@@ -9,7 +9,7 @@ import 'password_recovery_screen.dart';
 import 'role_selection_screen.dart';
 
 class TherapistAuthScreen extends StatefulWidget {
-  const TherapistAuthScreen({Key? key}) : super(key: key);
+  const TherapistAuthScreen({super.key});
 
   @override
   State<TherapistAuthScreen> createState() => _TherapistAuthScreenState();
@@ -127,7 +127,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 56, color: AppTheme.warningAmber),
+                const Icon(Icons.lock_outline, size: 56, color: AppTheme.warningAmber),
                 const SizedBox(height: 12),
                 const Text(
                   'This build is configured for patient-only access.',
@@ -304,7 +304,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                             ),
                           );
                         },
-                        child: Text(
+                        child: const Text(
                           'Forgot Password?',
                           style: TextStyle(
                             color: AppTheme.accentCyan,
@@ -350,7 +350,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.security, color: AppTheme.accentCyan, size: 20),
+                              const Icon(Icons.security, color: AppTheme.accentCyan, size: 20),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -454,7 +454,7 @@ class _TherapistAuthScreenState extends State<TherapistAuthScreen> {
                           },
                           child: Text(
                             isLogin ? 'Register' : 'Sign In',
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: AppTheme.accentCyan,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,

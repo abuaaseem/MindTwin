@@ -5,7 +5,7 @@ import '../../services/backend_api_service.dart';
 import '../../services/database_service.dart';
 
 class FederatedTab extends StatefulWidget {
-  const FederatedTab({Key? key}) : super(key: key);
+  const FederatedTab({super.key});
 
   @override
   State<FederatedTab> createState() => _FederatedTabState();

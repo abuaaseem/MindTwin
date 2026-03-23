@@ -4,7 +4,7 @@ import '../../services/backend_api_service.dart';
 import '../../services/auth_service.dart';
 
 class WearableDataTrackingScreen extends StatefulWidget {
-  const WearableDataTrackingScreen({Key? key}) : super(key: key);
+  const WearableDataTrackingScreen({super.key});
 
   @override
   State<WearableDataTrackingScreen> createState() =>

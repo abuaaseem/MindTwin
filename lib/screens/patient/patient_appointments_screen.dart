@@ -6,7 +6,7 @@ import '../../services/auth_service.dart';
 import '../../services/backend_api_service.dart';
 
 class PatientAppointmentsScreen extends StatefulWidget {
-  const PatientAppointmentsScreen({Key? key}) : super(key: key);
+  const PatientAppointmentsScreen({super.key});
 
   @override
   State<PatientAppointmentsScreen> createState() =>
@@ -216,7 +216,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                     border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                   ),
                   child: DropdownButtonFormField<int>(
-                    value: duration,
+                    initialValue: duration,
                     dropdownColor: AppTheme.backgroundDark,
                     decoration: const InputDecoration(
                       border: InputBorder.none,
@@ -228,7 +228,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                         .map((d) => DropdownMenuItem(
                             value: d,
                             child: Text('$d minutes',
-                                style: TextStyle(color: Colors.white))))
+                                style: const TextStyle(color: Colors.white))))
                         .toList(),
                     onChanged: (value) {
                       if (value == null) return;
@@ -263,7 +263,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                             style: TextStyle(fontWeight: FontWeight.w500)),
                       ],
                     ),
-                    activeColor: const Color(0xFF7E57C2),
+                    activeThumbColor: const Color(0xFF7E57C2),
                     contentPadding:
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   ),
@@ -629,15 +629,15 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                             .withValues(alpha: 0.3),
                                       ),
                                     ),
-                                    child: Row(
+                                    child: const Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.videocam_rounded,
                                           size: 16,
                                           color: AppTheme.primaryIndigo,
                                         ),
-                                        const SizedBox(width: 8),
+                                        SizedBox(width: 8),
                                         Text(
                                           'Virtual Session',
                                           style: TextStyle(
@@ -687,14 +687,14 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                 ],
                                 if (isPast && status == 'scheduled') ...[
                                   const SizedBox(height: 12),
-                                  Row(
+                                  const Row(
                                     children: [
                                       Icon(
                                         Icons.warning_amber_rounded,
                                         size: 14,
                                         color: AppTheme.warningAmber,
                                       ),
-                                      const SizedBox(width: 6),
+                                      SizedBox(width: 6),
                                       Text(
                                         'Past appointment',
                                         style: TextStyle(
@@ -713,12 +713,12 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                     Row(
                                       children: [
                                         if ((item['patient_seen'] as num?)?.toInt() == 1)
-                                          Row(
+                                          const Row(
                                             children: [
                                               Icon(Icons.check_circle,
                                                   size: 14,
                                                   color: AppTheme.safeGreen),
-                                              const SizedBox(width: 4),
+                                              SizedBox(width: 4),
                                               Text('Seen',
                                                   style: TextStyle(
                                                     color: AppTheme.safeGreen,
@@ -729,15 +729,15 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                           ),
                                         if ((item['patient_accepted'] as num?)?.toInt() == 1) ...[
                                           const SizedBox(width: 12),
-                                          Row(
+                                          const Row(
                                             children: [
                                               Icon(Icons.check_circle,
                                                   size: 14,
-                                                  color: const Color(0xFF66BB6A)),
-                                              const SizedBox(width: 4),
+                                                  color: Color(0xFF66BB6A)),
+                                              SizedBox(width: 4),
                                               Text('Accepted',
                                                   style: TextStyle(
-                                                    color: const Color(0xFF66BB6A),
+                                                    color: Color(0xFF66BB6A),
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w600,
                                                   )),
@@ -876,12 +876,12 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                     Row(
                                       children: [
                                         if ((plan['patient_seen'] as num?)?.toInt() == 1)
-                                          Row(
+                                          const Row(
                                             children: [
                                               Icon(Icons.check_circle,
                                                   size: 14,
                                                   color: AppTheme.safeGreen),
-                                              const SizedBox(width: 4),
+                                              SizedBox(width: 4),
                                               Text('Seen',
                                                   style: TextStyle(
                                                     color: AppTheme.safeGreen,
@@ -892,15 +892,15 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                           ),
                                         if ((plan['patient_accepted'] as num?)?.toInt() == 1) ...[
                                           const SizedBox(width: 8),
-                                          Row(
+                                          const Row(
                                             children: [
                                               Icon(Icons.check_circle,
                                                   size: 14,
-                                                  color: const Color(0xFF66BB6A)),
-                                              const SizedBox(width: 4),
+                                                  color: Color(0xFF66BB6A)),
+                                              SizedBox(width: 4),
                                               Text('Accepted',
                                                   style: TextStyle(
-                                                    color: const Color(0xFF66BB6A),
+                                                    color: Color(0xFF66BB6A),
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w600,
                                                   )),

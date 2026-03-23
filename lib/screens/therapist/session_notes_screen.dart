@@ -10,7 +10,7 @@ import '../../services/auth_service.dart';
 class SessionNotesScreen extends StatefulWidget {
   final Patient patient;
 
-  const SessionNotesScreen({Key? key, required this.patient}) : super(key: key);
+  const SessionNotesScreen({super.key, required this.patient});
 
   @override
   State<SessionNotesScreen> createState() => _SessionNotesScreenState();
@@ -465,7 +465,7 @@ class _SessionNoteFormDialogState extends State<_SessionNoteFormDialog> {
         Text('Duration (min)', style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
-          value: _durationMinutes,
+          initialValue: _durationMinutes,
           dropdownColor: AppTheme.backgroundDark,
           decoration: InputDecoration(
             filled: true,
@@ -486,7 +486,7 @@ class _SessionNoteFormDialogState extends State<_SessionNoteFormDialog> {
 
   Widget _buildRiskLevelDropdown() {
     return DropdownButtonFormField<String>(
-      value: _riskLevel,
+      initialValue: _riskLevel,
       dropdownColor: AppTheme.backgroundDark,
       decoration: InputDecoration(
         labelText: 'Risk Level',
@@ -507,7 +507,7 @@ class _SessionNoteFormDialogState extends State<_SessionNoteFormDialog> {
 
   Widget _buildProgressDropdown() {
     return DropdownButtonFormField<String>(
-      value: _progress,
+      initialValue: _progress,
       dropdownColor: AppTheme.backgroundDark,
       decoration: InputDecoration(
         labelText: 'Overall Progress',
